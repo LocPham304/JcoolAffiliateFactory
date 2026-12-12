@@ -13,79 +13,444 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" Padding="12">
+        <!-- AI Usage & Free Tier Status Strip -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,12">
             <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="HÀNG ĐỢI BẢN NHÁP &amp; KIỂM DUYỆT" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource AccentBadgeStyle}" Margin="10,0,0,0">
-                        <TextBlock Text="BẮT BUỘC DUYỆT THỦ CÔNG · KÈM DISCLOSURE" FontSize="10.5" Foreground="#C7D2FE" />
-                    </Border>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <WrapPanel Margin="0,0,0,4">
+                        <TextBlock Text="AI CONTENT STUDIO · GEMINI" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Border Style="{StaticResource AccentBadgeStyle}" Margin="0,0,6,0">
+                            <TextBlock Text="{Binding ActiveModelLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="#C7D2FE" />
+                        </Border>
+                        <Border Style="{StaticResource SuccessBadgeStyle}" Margin="0,0,6,0"
+                                Visibility="{Binding IsFreeTierConfirmed, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding FreeTierBadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}" />
+                        </Border>
+                        <Border Style="{StaticResource WarningBadgeStyle}" Margin="0,0,6,0"
+                                Visibility="{Binding NeedsFreeTierConfirmation, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding FreeTierBadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                        </Border>
+                        <Border Style="{StaticResource NeutralBadgeStyle}">
+                            <TextBlock Text="{Binding PromptVersionLabel}" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" />
+                        </Border>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <TextBlock Text="{Binding UsageRequestsText, StringFormat=Hôm nay: {0}}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding UsageTokensText, StringFormat=Token thực: {0}}" FontSize="11.5" Foreground="{StaticResource PrimaryAccentBrush}" FontWeight="SemiBold" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding UsageReservedAndCacheText}" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding QueueSummaryText}" FontSize="11.5" Foreground="{StaticResource MutedTextBrush}" />
+                    </WrapPanel>
                 </StackPanel>
-                <Button Content="Sinh bản nháp Gemini (T04)" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right"
-                        Command="{Binding GenerateDraftPlaceholderCommand}"
-                        ToolTip="Sinh nội dung AI từ kho sản phẩm sẽ kích hoạt ở T04" />
+
+                <Button Grid.Column="1" Content="Xác nhận Free Tier (D02)" Style="{StaticResource SecondaryButtonStyle}"
+                        VerticalAlignment="Center"
+                        Visibility="{Binding NeedsFreeTierConfirmation, Converter={StaticResource BoolToVis}}"
+                        Command="{Binding OpenAccountsForFreeTierCommand}" />
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.1*" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <!-- Main Studio + Review Queue Tabs -->
+        <TabControl Grid.Row="1" SelectedIndex="{Binding ActiveTabIndex}">
+            <!-- TAB 1: AI GENERATION STUDIO & LIVE EDITOR -->
+            <TabItem Header="Xưởng sinh nội dung AI">
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="345" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-            <!-- Draft List -->
-            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-                <Grid>
-                    <DataGrid ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}"
-                              Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Kênh" Binding="{Binding Channel}" Width="90" />
-                            <DataGridTextColumn Header="Nội dung" Binding="{Binding BodyText}" Width="*" />
-                            <DataGridTextColumn Header="Duyệt" Binding="{Binding ReviewStatus}" Width="120" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <!-- Left Column: Product Selector & Generation Parameters (Generate bar pinned at bottom) -->
+                    <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="14,12">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="Sinh nội dung Gemini" Style="{StaticResource PrimaryButtonStyle}"
+                                            AutomationProperties.AutomationId="GenerateContentButton"
+                                            Command="{Binding GenerateCommand}" />
+                                    <Button Grid.Column="2" Content="Hủy" Style="{StaticResource DestructiveButtonStyle}"
+                                            Command="{Binding CancelGenerationCommand}" />
+                                </Grid>
 
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="340"
-                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-                        <Path Data="{StaticResource IconContent}" Stroke="{StaticResource MutedTextBrush}"
-                              StrokeThickness="1.5" Width="28" Height="28" Stretch="Uniform" Margin="0,0,0,10" />
-                        <TextBlock Text="Chưa có bản nháp nội dung" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        <TextBlock Text="Mọi bản nháp tạo bởi Gemini đều kèm thông báo tiếp thị liên kết, mã SHA-256 và phải qua bước kiểm duyệt thủ công."
-                                   Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Grid>
-            </Border>
+                                <Border Style="{StaticResource LoadingStateBorderStyle}" Margin="0,8,0,0"
+                                        Visibility="{Binding IsGenerating, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding GenerationStatusText}" FontSize="11.5" TextWrapping="Wrap" />
+                                </Border>
 
-            <!-- Preview & Review Panel -->
-            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-                <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button Content="Từ chối" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RejectDraftPlaceholderCommand}"
-                                Margin="0,0,8,0" ToolTip="Chưa có bản nháp được chọn (luồng duyệt ở T04)" />
-                        <Button Content="Duyệt bản nháp" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ApproveDraftPlaceholderCommand}"
-                                ToolTip="Chưa có bản nháp được chọn (luồng duyệt ở T04)" />
-                    </StackPanel>
+                                <Border Style="{StaticResource ErrorStateBorderStyle}" Margin="0,8,0,0"
+                                        Visibility="{Binding HasGenerationError, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding GenerationError}" FontSize="11.5" Foreground="#FCA5A5" TextWrapping="Wrap" />
+                                </Border>
+                            </StackPanel>
 
-                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <TextBlock Text="XEM TRƯỚC &amp; TRẠNG THÁI DUYỆT" Style="{StaticResource SectionHeadingStyle}" />
-                    </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="1. SẢN PHẨM NGUỒN (TỪ D03)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,6" />
+                                    <TextBox Text="{Binding ProductSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                             Tag="Tìm nhanh sản phẩm theo tên, sàn, danh mục..." Margin="0,0,0,6" />
 
-                    <StackPanel Visibility="{Binding HasSelectedDraft, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="{Binding SelectedDraft.BodyText}" TextWrapping="Wrap" Margin="0,0,0,10" />
-                        <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,8">
-                            <TextBlock Text="{Binding SelectedDraft.DisclosureText}" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                    <ComboBox ItemsSource="{Binding FilteredProducts}" SelectedItem="{Binding SelectedCatalogProduct}" Margin="0,0,0,8">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                    <Run Text="[" Foreground="{StaticResource SecondaryTextBrush}" /><Run Text="{Binding Product.Marketplace, Mode=OneWay}" Foreground="{StaticResource PrimaryAccentBrush}" /><Run Text="] " Foreground="{StaticResource SecondaryTextBrush}" /><Run Text="{Binding Product.Title, Mode=OneWay, TargetNullValue=(Chưa rõ tiêu đề)}" />
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <!-- Product Preview & Affiliate Eligibility Warning -->
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,7" Margin="0,0,0,8"
+                                            Visibility="{Binding HasSelectedProduct, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedProductSummary}" FontSize="11.5" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding SelectedProductMetadataStatusText}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource ErrorStateBorderStyle}" Padding="10,7" Margin="0,0,0,10"
+                                            Visibility="{Binding IsSelectedAffiliateBlocked, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding SelectedAffiliateEligibilityBanner}" FontSize="11" Foreground="#FCA5A5" TextWrapping="Wrap" />
+                                    </Border>
+
+                                    <Border Style="{StaticResource EmptyStateBorderStyle}" Padding="10,8" Margin="0,0,0,10"
+                                            Visibility="{Binding HasNoProducts, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <TextBlock Text="Kho D03 chưa có sản phẩm nào." FontSize="12" FontWeight="SemiBold" />
+                                            <Button Content="Mở D03 Sản phẩm" Style="{StaticResource SecondaryButtonStyle}" Margin="0,6,0,0"
+                                                    HorizontalAlignment="Left" Command="{Binding OpenProductsScreenCommand}" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="2. CẤU HÌNH SINH NỘI DUNG" Style="{StaticResource SectionHeadingStyle}" Margin="0,2,0,6" />
+
+                                    <TextBlock Text="Kênh đích" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <ComboBox ItemsSource="{Binding PlatformOptions}" SelectedItem="{Binding SelectedPlatform}" Margin="0,0,0,7" />
+
+                                    <TextBlock Text="Loại nội dung" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <ComboBox ItemsSource="{Binding ContentTypeOptions}" SelectedItem="{Binding SelectedContentType}" Margin="0,0,0,7" />
+
+                                    <TextBlock Text="Phong cách viết" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <ComboBox ItemsSource="{Binding StyleOptions}" SelectedItem="{Binding SelectedStyle}" Margin="0,0,0,7" />
+
+                                    <Grid Margin="0,0,0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="96" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Độ dài" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                            <ComboBox ItemsSource="{Binding LengthOptions}" SelectedItem="{Binding SelectedLength}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Biến thể (1–3)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                            <ComboBox ItemsSource="{Binding VariantCounts}" SelectedItem="{Binding SelectedVariantCount}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Hướng dẫn bổ sung (tùy chọn · dữ liệu tham khảo)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding OperatorInstructions, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True" TextWrapping="Wrap" Height="50" VerticalContentAlignment="Top"
+                                             Tag="Ví dụ: Nhấn mạnh sự gọn nhẹ khi mang đi làm, không dùng từ quá phóng đại..." />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Right Column: Generated Variant Selector + Editable Review Preview -->
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <Grid>
+                                <StackPanel Visibility="{Binding HasActiveDraft, Converter={StaticResource BoolToVis}}">
+                                    <!-- Variant Selector Strip -->
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                            <WrapPanel Margin="0,0,0,4">
+                                                <TextBlock Text="BIÊN TẬP &amp; KIỂM DUYỆT BẢN NHÁP" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Border Style="{StaticResource AccentBadgeStyle}" Margin="0,0,6,0">
+                                                    <TextBlock Text="{Binding ActiveDraftStatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="#C7D2FE" />
+                                                </Border>
+                                                <Border Style="{StaticResource SuccessBadgeStyle}"
+                                                        Visibility="{Binding LastResultFromCache, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="CACHE HIT · 0 API" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}" />
+                                                </Border>
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding ActiveDraftMetaDisplay}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Style="{StaticResource NeutralBadgeStyle}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CharacterCounterDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- Generated Variants Switcher (when 1..3 generated) -->
+                                    <ItemsControl ItemsSource="{Binding GeneratedVariants}" Margin="0,0,0,10"
+                                                  Visibility="{Binding HasGeneratedVariants, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" Margin="0,0,6,4"
+                                                        Click="OnSelectVariantButtonClick" Tag="{Binding}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding VariantBadge}" FontSize="11.5" FontWeight="SemiBold" />
+                                                        <TextBlock Text=" · " FontSize="11" Foreground="{StaticResource MutedTextBrush}" />
+                                                        <TextBlock Text="{Binding StatusDisplay}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Editable Content Fields -->
+                                    <TextBlock Text="Tiêu đề / Hook mở đầu" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding EditTitleIntro, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+
+                                    <TextBlock Text="Nội dung chính (sửa nội dung đã duyệt sẽ tự hủy trạng thái duyệt cũ)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding EditBodyText, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" VerticalContentAlignment="Top" Margin="0,0,0,8" />
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Kêu gọi hành động (CTA)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding EditCallToAction, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Hashtags (cách nhau bằng dấu cách)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding EditHashtagsText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Công khai tiếp thị liên kết (Affiliate Disclosure)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding EditDisclosureText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+
+                                    <!-- Deterministic Affiliate Link Preview & Eligibility Notice -->
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,7" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="LIÊN KẾT AFFILIATE GẮN XÁC ĐỊNH (AI KHÔNG ĐƯỢC SỬA URL)" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" />
+                                            <TextBlock Text="{Binding ActiveAffiliateUrlDisplay}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11"
+                                                       Foreground="{StaticResource PrimaryAccentBrush}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding ActiveAffiliateUrlDisplay}" Margin="0,2,0,0" />
+                                            <TextBlock Text="Lưu ý: Link ở trạng thái BLOCKED sẽ bị lược bỏ khi sao chép nội dung để không xuất bài quảng bá chưa đủ điều kiện."
+                                                       FontSize="10.5" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                       Visibility="{Binding IsActiveDraftAffiliateBlocked, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Validation Warnings & Referenced Facts -->
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,7" Margin="0,0,0,8"
+                                            Visibility="{Binding HasActiveWarnings, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <TextBlock Text="CẢNH BÁO KIỂM ĐỊNH &amp; ĐỘ TƯƠI GIÁ" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" Margin="0,0,0,4" />
+                                            <ItemsControl ItemsSource="{Binding ActiveWarnings}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding StringFormat=• {0}}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,2" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Style="{StaticResource ErrorStateBorderStyle}" Margin="0,0,0,8"
+                                            Visibility="{Binding HasEditError, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding EditError}" FontSize="11.5" Foreground="#FCA5A5" TextWrapping="Wrap" />
+                                    </Border>
+
+                                    <!-- SHA-256 Digest -->
+                                    <TextBlock Text="{Binding ActiveDraftHashDisplay}" FontFamily="{StaticResource MonoFontFamily}"
+                                               FontSize="10.5" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding ActiveDraftHashDisplay}" Margin="0,0,0,10" />
+
+                                    <!-- Review Actions -->
+                                    <WrapPanel>
+                                        <Button Content="Lưu chỉnh sửa" Style="{StaticResource SecondaryButtonStyle}"
+                                                AutomationProperties.AutomationId="SaveDraftEditsButton"
+                                                Command="{Binding SaveEditsCommand}" Margin="0,0,8,6" />
+                                        <Button Content="Duyệt nội bộ (SHA-256)" Style="{StaticResource PrimaryButtonStyle}"
+                                                AutomationProperties.AutomationId="ApproveLocalDraftButton"
+                                                Command="{Binding ApproveDraftCommand}" Margin="0,0,8,6" />
+                                        <Button Content="Từ chối" Style="{StaticResource DestructiveButtonStyle}"
+                                                Command="{Binding RejectDraftCommand}" Margin="0,0,8,6" />
+                                        <Button Content="Tạo lại" Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding RegenerateCommand}" Margin="0,0,8,6" />
+                                        <Button Content="{Binding ArchiveButtonLabel}" Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding ToggleArchiveDraftCommand}" Margin="0,0,8,6" />
+                                        <Button Content="Sao chép nội dung" Style="{StaticResource SecondaryButtonStyle}"
+                                                AutomationProperties.AutomationId="CopyReviewedContentButton"
+                                                Command="{Binding CopyReviewedContentCommand}" Margin="0,0,0,6" />
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <!-- Empty State when no draft generated/selected yet -->
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Margin="20,40"
+                                            Visibility="{Binding HasActiveDraft, Converter={StaticResource InverseBoolToVis}}">
+                                    <Path Data="{StaticResource IconContent}" Stroke="{StaticResource MutedTextBrush}"
+                                          StrokeThickness="1.5" Width="30" Height="30" Stretch="Uniform" Margin="0,0,0,10" />
+                                    <TextBlock Text="Chưa có bản nháp nội dung nào đang mở" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Chọn sản phẩm từ D03 ở cột bên trái, chọn kênh Threads/Facebook, phong cách và nhấn 'Sinh nội dung Gemini' để tạo 1–3 biến thể tiếng Việt theo schema JSON có kiểm định."
+                                               Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Grid>
                         </Border>
-                        <TextBlock Text="{Binding SelectedDraft.ContentDigestSha256}" FontFamily="{StaticResource MonoFontFamily}"
-                                   FontSize="11" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
 
-                    <TextBlock Text="Chọn một bản nháp ở danh sách bên trái để xem trước nội dung, công khai tiếp thị liên kết và dấu vân tay SHA-256."
-                               Style="{StaticResource MutedCaptionStyle}"
-                               VerticalAlignment="Center" TextAlignment="Center"
-                               Visibility="{Binding HasSelectedDraft, Converter={StaticResource InverseBoolToVis}}" />
-                </DockPanel>
-            </Border>
-        </Grid>
+            <!-- TAB 2: DRAFT HISTORY & REVIEW QUEUE -->
+            <TabItem Header="{Binding HistoryTabHeader}">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="135" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="155" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding HistorySearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     Tag="Tìm bản nháp theo sản phẩm, nội dung, model hoặc trạng thái..." />
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding HistoryPlatformFilters}" SelectedItem="{Binding SelectedHistoryPlatform}" />
+                            <ComboBox Grid.Column="4" ItemsSource="{Binding HistoryStatusFilters}" SelectedItem="{Binding SelectedHistoryStatus}" />
+                            <CheckBox Grid.Column="6" Content="Hiện lưu trữ" IsChecked="{Binding IncludeArchivedHistory}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.45*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" MinWidth="260" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <DataGrid ItemsSource="{Binding DraftHistory}" SelectedItem="{Binding SelectedHistoryDraft}"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding IsHistoryEmpty, Converter={StaticResource InverseBoolToVis}}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Kênh" Binding="{Binding ChannelDisplay}" Width="82">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontSize" Value="11.5" />
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="ToolTip" Value="{Binding ChannelDisplay}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductTitle}" Width="*" MinWidth="110">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="ToolTip" Value="{Binding ProductTitle}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusDisplay}" Width="106">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontSize" Value="11.5" />
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="ToolTip" Value="{Binding StatusDisplay}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Độ dài" Binding="{Binding CharacterCountDisplay}" Width="66">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontSize" Value="11.5" />
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="ToolTip" Value="{Binding CharacterCountDisplay}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Model" Binding="{Binding ModelDisplay}" Width="106">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontSize" Value="11" />
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="ToolTip" Value="{Binding ModelDisplay}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Border Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
+                                    Visibility="{Binding IsHistoryEmpty, Converter={StaticResource BoolToVis}}">
+                                <StackPanel HorizontalAlignment="Center" MaxWidth="380">
+                                    <Path Data="{StaticResource IconContent}" Stroke="{StaticResource MutedTextBrush}"
+                                          StrokeThickness="1.5" Width="28" Height="28" Stretch="Uniform" Margin="0,0,0,8" />
+                                    <TextBlock Text="Chưa có bản nháp phù hợp bộ lọc" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Mọi bản nháp sinh từ Gemini đều được lưu bền vững tại bảng ContentDrafts trong SQLite."
+                                               Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                            <Grid>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              Visibility="{Binding HasSelectedHistoryDraft, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding SelectedHistoryDraft.ProductTitle}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedHistoryDraft.TypeAndStyleDisplay}" FontSize="11.5" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,8" />
+                                        <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,8" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding SelectedHistoryDraft.Draft.TitleIntro}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                                <TextBlock Text="{Binding SelectedHistoryDraft.Draft.BodyText}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                                <TextBlock Text="{Binding SelectedHistoryDraft.Draft.DisclosureText}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="{Binding SelectedHistoryDraft.CreatedDisplay, StringFormat=Tạo lúc: {0}}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                        <TextBlock Text="{Binding SelectedHistoryDraft.ShortHash, StringFormat=SHA-256: {0}}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,10" />
+                                        <Button Content="Mở biên tập &amp; duyệt ở Xưởng" Style="{StaticResource PrimaryButtonStyle}"
+                                                HorizontalAlignment="Left" Command="{Binding OpenHistoryDraftInEditorCommand}" />
+                                    </StackPanel>
+                                </ScrollViewer>
+
+                                <TextBlock Text="Chọn một bản nháp ở bảng bên trái để xem nhanh nội dung, trạng thái duyệt và dấu vân tay SHA-256."
+                                           Style="{StaticResource MutedCaptionStyle}" VerticalAlignment="Center" TextAlignment="Center"
+                                           Visibility="{Binding HasSelectedHistoryDraft, Converter={StaticResource InverseBoolToVis}}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
     </Grid>
 </UserControl>

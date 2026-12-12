@@ -17,11 +17,6 @@ public partial class CampaignsView : UserControl
     public CampaignsView() => InitializeComponent();
 }
 
-public partial class ContentView : UserControl
-{
-    public ContentView() => InitializeComponent();
-}
-
 public partial class OpportunitiesView : UserControl
 {
     public OpportunitiesView() => InitializeComponent();

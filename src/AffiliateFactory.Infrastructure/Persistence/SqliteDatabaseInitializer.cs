@@ -221,6 +221,28 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             ALTER TABLE AffiliateLinks ADD COLUMN Notes TEXT NULL;
             ALTER TABLE AffiliateLinks ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;
             CREATE INDEX IF NOT EXISTS IX_AffiliateLinks_IsArchived ON AffiliateLinks(IsArchived);
+            """),
+        new(
+            "003",
+            "ContentStudioDrafts",
+            """
+            ALTER TABLE ContentDrafts ADD COLUMN AffiliateLinkId TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN ProviderName TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN ModelId TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN PromptVersion TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN ContentType TEXT NOT NULL DEFAULT 'ThreadsPost';
+            ALTER TABLE ContentDrafts ADD COLUMN Style TEXT NOT NULL DEFAULT 'FriendlyConversational';
+            ALTER TABLE ContentDrafts ADD COLUMN Length TEXT NOT NULL DEFAULT 'Medium';
+            ALTER TABLE ContentDrafts ADD COLUMN CallToAction TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN HashtagsJson TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN ReferencedFactsJson TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN ValidationWarningsJson TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN AppendedAffiliateUrl TEXT NULL;
+            ALTER TABLE ContentDrafts ADD COLUMN AffiliateEligibilityStatus TEXT NOT NULL DEFAULT 'Blocked';
+            ALTER TABLE ContentDrafts ADD COLUMN VariantIndex INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE ContentDrafts ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;
+            CREATE INDEX IF NOT EXISTS IX_ContentDrafts_IsArchived ON ContentDrafts(IsArchived);
+            CREATE INDEX IF NOT EXISTS IX_ContentDrafts_AffiliateLinkId ON ContentDrafts(AffiliateLinkId);
             """)
     ];
 

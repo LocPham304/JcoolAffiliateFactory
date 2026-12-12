@@ -229,6 +229,7 @@ public sealed class DpapiAiStateStore(string directory) : IAiStateStore
             {
                 store.State.Model = state.Model;
                 store.State.Cache = state.Cache;
+                store.State.CacheEntries = state.CacheEntries ?? new(StringComparer.Ordinal);
                 store.State.Usage = state.Usage;
                 store.State.Window = state.Window;
                 store.State.RetryAtUtc = state.RetryAtUtc;

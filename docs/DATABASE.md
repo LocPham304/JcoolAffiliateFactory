@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu · SQLite + Dapper
 
-**Phiên bản schema:** `002_ProductCatalogAndAffiliateLinks` · **Ngày cập nhật:** 12/12/2026
+**Phiên bản schema:** `003_ContentStudioDrafts` · **Ngày cập nhật:** 12/12/2026
 
 ## 1. Quyết định kiến trúc đã phê duyệt
 
@@ -26,6 +26,7 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 |---|---|---|
 | `001` | `InitialSchema` | Khởi tạo 10 bảng nghiệp vụ cốt lõi cùng khóa ngoại, ràng buộc duy nhất và chỉ mục |
 | `002` | `ProductCatalogAndAffiliateLinks` | Bổ sung cột danh mục sản phẩm (mô tả, giá hiện tại/giá gốc, cửa hàng, thông số, ảnh cục bộ JSON, nguồn metadata, `LastVerifiedUtc`, `IsArchived`), cột quản lý link affiliate (`ConversionMethod`, `VerificationStatus`, `LastVerifiedUtc`, `Notes`, `IsArchived`) và chỉ mục lọc (`IX_Products_Category`, `IX_Products_IsArchived`, `IX_AffiliateLinks_EligibilityStatus`, `IX_AffiliateLinks_IsArchived`). Nâng cấp không phá hủy dữ liệu T04 hiện có. |
+| `003` | `ContentStudioDrafts` | Mở rộng bảng `ContentDrafts` phục vụ AI Content Studio & Review Queue (`AffiliateLinkId`, `ProviderName`, `ModelId`, `PromptVersion`, `ContentType`, `Style`, `Length`, `CallToAction`, `HashtagsJson`, `ReferencedFactsJson`, `ValidationWarningsJson`, `AppendedAffiliateUrl`, `AffiliateEligibilityStatus`, `VariantIndex`, `IsArchived`) cùng chỉ mục `IX_ContentDrafts_IsArchived` và `IX_ContentDrafts_AffiliateLinkId`. Nâng cấp không phá hủy dữ liệu T04/T05 hiện có. |
 
 ## 3. Lược đồ 10 bảng cốt lõi (`001_InitialSchema`)
 
@@ -34,7 +35,7 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `Accounts` | `Id` | `UNIQUE(Platform, ExternalAccountId)` khi không `NULL` | `IX_Accounts_Platform`. Lưu trạng thái kết nối, khóa tham chiếu DPAPI (`CredentialKey`), hạn token và lần xác minh gần nhất. |
 | `Products` | `Id` | `ProductKey UNIQUE`, `SourceUrl UNIQUE` | `IX_Products_Marketplace`, `IX_Products_MetadataStatus`, `IX_Products_Category`, `IX_Products_IsArchived`. Lưu sản phẩm nguồn (Shopee/TikTok Shop/Lazada/Other), giá VND thập phân, cửa hàng, ảnh cục bộ (JSON dưới `%LOCALAPPDATA%\JcoolAffiliateFactory\App\media\products\`), metadata chưa rõ giữ `NULL`, cờ `IsArchived`. |
 | `AffiliateLinks` | `Id` | `FK ProductId -> Products(Id) ON DELETE CASCADE`; `UNIQUE(ProductId, ProviderName, ConvertedUrl)` khi không `NULL` | `IX_AffiliateLinks_ProductId`, `IX_AffiliateLinks_EligibilityStatus`, `IX_AffiliateLinks_IsArchived`. Lưu link gốc, link đã chuyển giữ nguyên tham số phân bổ, `%`, ước tính VND (`decimal?`), `ConversionMethod`, `VerificationStatus`, attribution, eligibility (`Blocked`/`Unverified`/`Confirmed`), `Notes` và `IsArchived`. |
-| `ContentDrafts` | `Id` | `FK ProductId -> Products(Id) ON DELETE CASCADE` | `IX_ContentDrafts_Product_Channel`, `IX_ContentDrafts_ReviewStatus`, `IX_ContentDrafts_Digest`. Lưu bản nháp Threads/Facebook, disclosure, mã SHA-256, cờ `IsDryRun` và trạng thái duyệt. |
+| `ContentDrafts` | `Id` | `FK ProductId -> Products(Id) ON DELETE CASCADE` | `IX_ContentDrafts_Product_Channel`, `IX_ContentDrafts_ReviewStatus`, `IX_ContentDrafts_Digest`, `IX_ContentDrafts_IsArchived`, `IX_ContentDrafts_AffiliateLinkId`. Lưu bản nháp Threads/Facebook (provider, model, `PromptVersion`, loại, phong cách, độ dài, CTA, hashtags, dữ kiện tham chiếu, cảnh báo kiểm định, URL affiliate gắn xác định, trạng thái eligibility), disclosure, mã SHA-256, cờ `IsDryRun`, `IsArchived` và trạng thái duyệt (`Draft`/`Generated`/`NeedsReview`/`ApprovedDryOnly`/`Rejected`/`Archived`). |
 | `Opportunities` | `Id` | `FK MatchedProductId -> Products(Id) ON DELETE SET NULL`; `UNIQUE(SourceType, SourceExternalId)` khi không `NULL` | `IX_Opportunities_Status`. Lưu nhu cầu mua sắm từ nguồn nội bộ hoặc nguồn được cấp phép, phân loại `Intent` (`Unknown`/`Shopping`/`Other`). |
 | `ReplyDrafts` | `Id` | `FK OpportunityId -> Opportunities(Id) ON DELETE CASCADE`; `FK ProductId -> Products(Id) ON DELETE SET NULL` | `IX_ReplyDrafts_OpportunityId`, `IX_ReplyDrafts_ReviewStatus`. Lưu bản nháp phản hồi kèm disclosure và SHA-256 bắt buộc duyệt thủ công. |
 | `PublishingReceipts` | `Id` | `DeduplicationKey UNIQUE`; `FK ContentDraftId -> ContentDrafts(Id) ON DELETE SET NULL`; `FK ReplyDraftId -> ReplyDrafts(Id) ON DELETE SET NULL` | `IX_PublishingReceipts_Channel_Status`. Ngăn đăng trùng và khóa trạng thái `NeedsReconciliation` qua khởi động lại. |

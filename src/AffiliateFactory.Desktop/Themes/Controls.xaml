@@ -561,7 +561,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Grid VerticalAlignment="Center">
+                    <Grid Background="Transparent" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -700,7 +700,7 @@
                         <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Margin="0,0,0,14">
                             <TabPanel IsItemsHost="True" />
                         </Border>
-                        <ContentPresenter Grid.Row="1" ContentSource="SelectedContent" />
+                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

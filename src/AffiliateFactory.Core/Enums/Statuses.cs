@@ -81,10 +81,42 @@ public enum SocialChannel
 
 public enum ReviewStatus
 {
+    Draft,
+    Generated,
+    NeedsReview,
     Pending,
     ApprovedDryOnly,
     ApprovedLive,
-    Rejected
+    Rejected,
+    Archived
+}
+
+public enum ContentType
+{
+    ThreadsPost,
+    FacebookPagePost,
+    ShortIntroduction,
+    DealAnnouncement,
+    FeatureSummary,
+    ProductComparison,
+    ManualReplyDraft
+}
+
+public enum ContentStyle
+{
+    GenZNatural,
+    FriendlyConversational,
+    Informative,
+    Minimal,
+    Professional,
+    DealFocused
+}
+
+public enum ContentLength
+{
+    Short,
+    Medium,
+    Long
 }
 
 public enum OpportunitySourceType

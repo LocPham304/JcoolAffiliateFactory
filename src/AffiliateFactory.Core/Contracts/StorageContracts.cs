@@ -29,7 +29,8 @@ public interface IAppRepository
 
     Task UpsertContentDraftAsync(ContentDraft draft, CancellationToken ct = default);
     Task<ContentDraft?> GetContentDraftByIdAsync(string id, CancellationToken ct = default);
-    Task<IReadOnlyList<ContentDraft>> GetContentDraftsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<ContentDraft>> GetContentDraftsAsync(bool includeArchived = false, CancellationToken ct = default);
+    Task DeleteContentDraftAsync(string id, CancellationToken ct = default);
 
     Task UpsertOpportunityAsync(Opportunity opportunity, CancellationToken ct = default);
     Task<IReadOnlyList<Opportunity>> GetOpportunitiesAsync(CancellationToken ct = default);

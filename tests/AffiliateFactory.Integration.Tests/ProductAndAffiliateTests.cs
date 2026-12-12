@@ -311,6 +311,13 @@ public sealed class ProductAndAffiliateTests : IDisposable
                     EligibilityStatus TEXT NOT NULL, CreatedUtc TEXT NOT NULL, UpdatedUtc TEXT NOT NULL,
                     FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
                 );
+                CREATE TABLE ContentDrafts (
+                    Id TEXT PRIMARY KEY NOT NULL, ProductId TEXT NOT NULL, Channel TEXT NOT NULL,
+                    TitleIntro TEXT NULL, BodyText TEXT NOT NULL, DisclosureText TEXT NOT NULL, MediaKey TEXT NULL,
+                    ContentDigestSha256 TEXT NOT NULL, ReviewStatus TEXT NOT NULL, IsDryRun INTEGER NOT NULL DEFAULT 1,
+                    ReviewedUtc TEXT NULL, CreatedUtc TEXT NOT NULL, UpdatedUtc TEXT NOT NULL,
+                    FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
+                );
                 INSERT INTO SchemaMigrations (Version, Name, AppliedUtc) VALUES ('001', 'InitialSchema', '2026-12-12T09:00:00Z');
                 INSERT INTO Accounts (Id, Platform, ExternalAccountId, DisplayName, ConnectionStatus, CredentialKey, LastVerifiedUtc, CreatedUtc, UpdatedUtc)
                 VALUES ('acc-gemini', 'Gemini', 'gemini-3.5-flash-lite', 'Google Gemini', 'Connected', 'gemini_api_key', '2026-12-12T09:28:12Z', '2026-12-12T09:00:00Z', '2026-12-12T09:28:12Z');
@@ -323,12 +330,13 @@ public sealed class ProductAndAffiliateTests : IDisposable
                 """);
         }
 
-        // Run production initializer -> should apply 002 transactionally without losing any T04 rows
+        // Run production initializer -> should apply 002 & 003 transactionally without losing any T04 rows
         var initializer = new SqliteDatabaseInitializer(factory, TimeProvider.System);
         await initializer.InitializeAsync();
         var migrations = await initializer.GetAppliedMigrationsAsync();
-        Assert.Equal(2, migrations.Count);
+        Assert.Equal(3, migrations.Count);
         Assert.Contains("002_ProductCatalogAndAffiliateLinks", migrations);
+        Assert.Contains("003_ContentStudioDrafts", migrations);
 
         var repo = new SqliteAppRepository(factory, new SensitiveDataRedactor());
         var gemini = (await repo.GetAccountsAsync()).FirstOrDefault(a => a.Id == "acc-gemini");

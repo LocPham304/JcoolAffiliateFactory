@@ -17,7 +17,7 @@ JcoolAffiliateFactory/
 ├── JcoolAffiliateFactory.sln
 ├── src/
 │   ├── AffiliateFactory.Core/           # Thực thể miền, enum trạng thái, hợp đồng, kiểm tra hợp lệ (không phụ thuộc tầng ngoài)
-│   ├── AffiliateFactory.Application/    # AiEngine, PublishingService, DraftReviewService, IntegrationStatusService, AppBootstrapService
+│   ├── AffiliateFactory.Application/    # AiEngine, AIContentService, PromptTemplateLibrary (content-studio-v1.0.json), AccountManagerService, ProductService, AffiliateLinkService, PublishingService, DraftReviewService, AppBootstrapService
 │   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration, DPAPI, GeminiProvider, ManualAffiliateProvider, Threads/Facebook clients, Serilog
 │   ├── AffiliateFactory.Worker/         # BackgroundExecutionService (IWorkerCoordinator), hủy bằng CancellationToken, cô lập lỗi
 │   └── AffiliateFactory.Desktop/        # WPF views, ViewModels, MVVM nhẹ, NavigationService, DI composition root, xử lý ngoại lệ toàn cục
@@ -26,8 +26,8 @@ JcoolAffiliateFactory/
 │   ├── AffiliateFactory.Application.Tests/
 │   └── AffiliateFactory.Integration.Tests/
 ├── prototypes/                          # Tham chiếu kỹ thuật T00 và T01 được bảo toàn
-├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00/T01/T02 reports
-└── design_UI/                           # Giữ chỗ thiết kế giao diện chi tiết từ T03 trở đi
+├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T06 reports
+└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T06)
 ```
 
 Chiều phụ thuộc một chiều (không vòng lặp):
@@ -48,7 +48,7 @@ Chiều phụ thuộc một chiều (không vòng lặp):
 | `ProtectedStore<T>`, `ICredentialStore` | [DpapiStores.cs](../src/AffiliateFactory.Infrastructure/Security/DpapiStores.cs) | Kho DPAPI riêng tại `%LOCALAPPDATA%\JcoolAffiliateFactory\App\credentials\credentials.dpapi`, khóa tệp độc quyền, xóa bộ nhớ đệm giải mã, phục hồi an toàn khi tệp lỗi. |
 | `IAffiliateProvider`, `ManualAffiliateProvider`, `IOpportunitySource` | [ManualAffiliateProvider.cs](../src/AffiliateFactory.Infrastructure/Providers/ManualAffiliateProvider.cs) | Nhập tay ưu tiên, giữ trường thiếu là `null`, chặn URL/số sai. |
 | `ISocialPublisher`, `ThreadsLogin`, `ThreadsClient`, `FacebookClient` | [MetaClients.cs](../src/AffiliateFactory.Infrastructure/Providers/MetaClients.cs) | Giữ nguyên chuẩn Threads API v1.0 và Meta Graph API v27.0; chỉ Page được quản lý, cấm profile cá nhân/Group. |
-| `PublishingService`, `DraftReviewService` | [PublishingService.cs](../src/AffiliateFactory.Application/Services/PublishingService.cs), [DraftReviewService.cs](../src/AffiliateFactory.Application/Services/DraftReviewService.cs) | Duyệt bản nháp theo SHA-256, tách rạch ròi `ApprovedDryOnly` với đăng thật, khóa chống trùng và `NeedsReconciliation` lưu bền vững trong SQLite. |
+| `PublishingService`, `DraftReviewService`, `AIContentService` | [PublishingService.cs](../src/AffiliateFactory.Application/Services/PublishingService.cs), [DraftReviewService.cs](../src/AffiliateFactory.Application/Services/DraftReviewService.cs), [AIContentService.cs](../src/AffiliateFactory.Application/Services/AIContentService.cs), [PromptTemplateLibrary.cs](../src/AffiliateFactory.Application/Prompts/PromptTemplateLibrary.cs) | Mẫu prompt có phiên bản (`content-studio/v1.0.0`), cách ly dữ liệu không tin cậy, kiểm định chống bịa đặt, gắn URL affiliate xác định (lược bỏ URL `Blocked` khi sao chép), duyệt SHA-256 tự hủy khi chỉnh sửa, tách rạch ròi `ApprovedDryOnly` với đăng thật, khóa chống trùng và `NeedsReconciliation` trong SQLite. |
 
 ## 4. Vòng đời Desktop, Worker nền và Bảo mật
 

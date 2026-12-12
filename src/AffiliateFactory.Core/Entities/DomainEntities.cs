@@ -67,7 +67,22 @@ public sealed record ContentDraft(
     bool IsDryRun,
     DateTimeOffset? ReviewedUtc,
     DateTimeOffset CreatedUtc,
-    DateTimeOffset UpdatedUtc);
+    DateTimeOffset UpdatedUtc,
+    string? AffiliateLinkId = null,
+    string? ProviderName = null,
+    string? ModelId = null,
+    string? PromptVersion = null,
+    ContentType ContentType = ContentType.ThreadsPost,
+    ContentStyle Style = ContentStyle.FriendlyConversational,
+    ContentLength Length = ContentLength.Medium,
+    string? CallToAction = null,
+    IReadOnlyList<string>? Hashtags = null,
+    IReadOnlyList<string>? ReferencedFacts = null,
+    IReadOnlyList<string>? ValidationWarnings = null,
+    string? AppendedAffiliateUrl = null,
+    EligibilityStatus AffiliateEligibilityStatus = EligibilityStatus.Blocked,
+    int VariantIndex = 1,
+    bool IsArchived = false);
 
 public sealed record Opportunity(
     string Id,

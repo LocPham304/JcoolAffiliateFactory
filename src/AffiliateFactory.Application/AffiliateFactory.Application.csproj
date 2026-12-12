@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AffiliateFactory.Core\AffiliateFactory.Core.csproj" />
+    <EmbeddedResource Include="Prompts\content-studio-v1.0.json" />
   </ItemGroup>
 </Project>

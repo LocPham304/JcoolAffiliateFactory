@@ -26,49 +26,6 @@ public sealed class CampaignsViewModel : PageViewModelBase
     protected override Task LoadCoreAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
-public sealed class ContentViewModel : PageViewModelBase
-{
-    private readonly IAppRepository repository;
-    private ContentDraft? selectedDraft;
-
-    public ContentViewModel(IAppRepository repository)
-        : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Content))
-    {
-        this.repository = repository;
-        Drafts = [];
-        GenerateDraftPlaceholderCommand = new RelayCommand(() => { }, () => false);
-        ApproveDraftPlaceholderCommand = new RelayCommand(() => { }, () => false);
-        RejectDraftPlaceholderCommand = new RelayCommand(() => { }, () => false);
-    }
-
-    public ObservableCollection<ContentDraft> Drafts { get; }
-    public RelayCommand GenerateDraftPlaceholderCommand { get; }
-    public RelayCommand ApproveDraftPlaceholderCommand { get; }
-    public RelayCommand RejectDraftPlaceholderCommand { get; }
-
-    public ContentDraft? SelectedDraft
-    {
-        get => selectedDraft;
-        set
-        {
-            if (SetProperty(ref selectedDraft, value))
-                OnPropertyChanged(nameof(HasSelectedDraft));
-        }
-    }
-
-    public bool IsEmpty => Drafts.Count == 0;
-    public bool HasSelectedDraft => SelectedDraft != null;
-
-    protected override async Task LoadCoreAsync(CancellationToken ct)
-    {
-        Drafts.Clear();
-        foreach (var draft in await repository.GetContentDraftsAsync(ct))
-            Drafts.Add(draft);
-        SelectedDraft = Drafts.FirstOrDefault();
-        OnPropertyChanged(nameof(IsEmpty));
-    }
-}
-
 public sealed class OpportunitiesViewModel : PageViewModelBase
 {
     private readonly IAppRepository repository;

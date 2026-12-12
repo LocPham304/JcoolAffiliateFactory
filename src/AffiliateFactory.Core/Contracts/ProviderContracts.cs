@@ -43,6 +43,7 @@ public sealed class AiProviderState
 {
     public AiModelSelection? Model { get; set; }
     public AiCacheEntry? Cache { get; set; }
+    public Dictionary<string, AiCacheEntry> CacheEntries { get; set; } = new(StringComparer.Ordinal);
     public AiDailyUsage Usage { get; set; } = new();
     public List<AiMinuteCall> Window { get; set; } = [];
     public DateTimeOffset? RetryAtUtc { get; set; }
@@ -55,6 +56,11 @@ public sealed class AiProviderState
         Window.RemoveAll(call => nowUtc - call.AtUtc >= TimeSpan.FromMinutes(1));
         if (Cache is { } cached && cached.ExpiresUtc <= nowUtc)
             Cache = null;
+        if (CacheEntries.Count > 0)
+        {
+            foreach (var expiredKey in CacheEntries.Where(kv => kv.Value.ExpiresUtc <= nowUtc).Select(kv => kv.Key).ToArray())
+                CacheEntries.Remove(expiredKey);
+        }
         if (RetryAtUtc <= nowUtc)
             RetryAtUtc = null;
         return Usage;

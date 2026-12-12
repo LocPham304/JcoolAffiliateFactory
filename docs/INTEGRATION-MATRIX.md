@@ -1,6 +1,6 @@
-# Ma trận tích hợp · T05
+# Ma trận tích hợp · T06
 
-Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md) và [T05-REPORT.md](T05-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
+Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md) và [T06-REPORT.md](T06-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
 
 ## Google Gemini & Bảo mật thông tin xác thực
 
@@ -9,7 +9,7 @@ Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T
 | Nhập/thay thế/xóa khóa API qua `PasswordBox` & mã hóa Windows DPAPI `CurrentUser` trên Desktop (`v0.4.0-t04`) | VERIFIED | T04 §2. Kiểm chứng thật trên `JcoolAffiliateFactory.exe`: `credentials.dpapi` (`326` bytes), `0` plaintext trong DPAPI, SQLite `jcool.db` và Serilog `logs\*.log`. Không tự di chuyển khóa T00 cũ. |
 | Test Connection thật & khám phá danh sách model động trên Desktop (`D02`) | VERIFIED | T04 §2. Kết nối thật lúc `2026-12-12 09:28:12 UTC`, tải 9 model văn bản, chọn `gemini-3.5-flash-lite`, lưu bền vững qua khởi động lại (`Lần #14`), không gọi API khi mở ứng dụng. |
 | Xác nhận gói Free Tier trên Google AI Studio | MANUAL ONLY | Kết nối API thành công không tự chứng minh Free Tier; người vận hành tự kiểm tra đúng dự án trên AI Studio và tích xác nhận trên D02. Không bật billing. |
-| Sinh JSON theo schema, cache 30 phút, đếm token và trần `20` lượt / `50.000` token/ngày | VERIFIED | T00 E3–E5, T01 §5, T02/T04 tests. |
+| Sinh JSON theo schema, cache 30 phút, đếm token và trần `20` lượt / `50.000` token/ngày | VERIFIED | T00 E3–E5, T01 §5, T02/T04 tests và **T06 Live QA thật (`v0.6.0-t06`)**: 2 lượt sinh thật trên `gemini-3.5-flash-lite` (Threads + Facebook, `content-studio/v1.0.0`, 4 biến thể tiếng Việt, `3,668` token thực tế), trúng cache 30 phút (`CacheHits = 1`, `0` API mới), duyệt SHA-256 và tự hủy duyệt khi chỉnh sửa. |
 | Xử lý khóa bị từ chối (`API_KEY_REVOKED`), HTTP 429, hết quota ngày, hủy `CancellationToken` và lọc bí mật | VERIFIED | T00 E5, T01 §9, T04 §4 (`AccountManagerTests`, HTTP giả lập). |
 | Thu hồi API key Google cũ | MANUAL ONLY | Thực hiện thủ công tại [AI Studio](https://aistudio.google.com/api-keys). |
 | OpenAI-compatible, Ollama | BLOCKED | Chưa có adapter. Giữ nguyên hợp đồng `IAIProvider`. |

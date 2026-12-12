@@ -1,3 +1,4 @@
+using AffiliateFactory.Application.Prompts;
 using AffiliateFactory.Application.Services;
 using AffiliateFactory.Core.Contracts;
 using AffiliateFactory.Infrastructure.Configuration;
@@ -46,6 +47,8 @@ public static class DependencyInjection
         services.AddSingleton<AccountManagerService>();
         services.AddSingleton<ProductService>();
         services.AddSingleton<AffiliateLinkService>();
+        services.AddSingleton<PromptTemplateLibrary>();
+        services.AddSingleton<AIContentService>();
         services.AddSingleton<PublishingService>();
         services.AddSingleton<DraftReviewService>();
         services.AddSingleton<IntegrationStatusService>();

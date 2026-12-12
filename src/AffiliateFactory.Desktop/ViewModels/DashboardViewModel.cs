@@ -15,6 +15,7 @@ public sealed class DashboardViewModel : PageViewModelBase
     private readonly IAppRepository repository;
     private readonly ProductService productService;
     private readonly AffiliateLinkService affiliateLinkService;
+    private readonly AIContentService contentService;
     private readonly IntegrationStatusService integrationStatusService;
     private readonly IWorkerCoordinator workerCoordinator;
     private readonly IShellFeedbackService feedback;
@@ -30,6 +31,10 @@ public sealed class DashboardViewModel : PageViewModelBase
     private string activeCampaignsCaption = "Chưa kích hoạt · Bộ lập lịch thuộc T05+";
     private string catalogProductsCountText = "0";
     private string catalogAffiliateCoverageText = "0 sản phẩm có link · 0 liên kết Affiliate";
+    private string contentDraftsCountText = "0";
+    private string contentDraftsBreakdownText = "0 chờ duyệt · 0 đã duyệt nội bộ";
+    private string aiUsageTodayText = "0 / 20 lượt";
+    private string aiUsageTokensCaption = "0 / 50,000 token · 0 cache hit";
     private string workerStatusLabel = "Idle";
     private string workerStatusDetail = "Không tự động chạy khi mở ứng dụng · Đã hoàn tất 0 tác vụ cục bộ";
     private string campaignNote = "Các nút điều khiển chiến dịch bị khóa an toàn cho đến khi bộ lập lịch và kết nối mạng xã hội được cấp phép hoàn tất.";
@@ -40,6 +45,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         IAppRepository repository,
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
+        AIContentService contentService,
         IntegrationStatusService integrationStatusService,
         AccountManagerService accountManagerService,
         IWorkerCoordinator workerCoordinator,
@@ -51,6 +57,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         this.repository = repository;
         this.productService = productService;
         this.affiliateLinkService = affiliateLinkService;
+        this.contentService = contentService;
         this.integrationStatusService = integrationStatusService;
         this.workerCoordinator = workerCoordinator;
         this.feedback = feedback;
@@ -73,6 +80,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         accountManagerService.AccountsChanged += (_, _) => _ = RefreshAsync();
         this.productService.CatalogChanged += (_, _) => _ = RefreshAsync();
         this.affiliateLinkService.LinksChanged += (_, _) => _ = RefreshAsync();
+        this.contentService.DraftsChanged += (_, _) => _ = RefreshAsync();
         ApplyWorkerSnapshot(this.workerCoordinator.GetStatus());
     }
 
@@ -98,6 +106,10 @@ public sealed class DashboardViewModel : PageViewModelBase
     public string ActiveCampaignsCaption { get => activeCampaignsCaption; private set => SetProperty(ref activeCampaignsCaption, value); }
     public string CatalogProductsCountText { get => catalogProductsCountText; private set => SetProperty(ref catalogProductsCountText, value); }
     public string CatalogAffiliateCoverageText { get => catalogAffiliateCoverageText; private set => SetProperty(ref catalogAffiliateCoverageText, value); }
+    public string ContentDraftsCountText { get => contentDraftsCountText; private set => SetProperty(ref contentDraftsCountText, value); }
+    public string ContentDraftsBreakdownText { get => contentDraftsBreakdownText; private set => SetProperty(ref contentDraftsBreakdownText, value); }
+    public string AiUsageTodayText { get => aiUsageTodayText; private set => SetProperty(ref aiUsageTodayText, value); }
+    public string AiUsageTokensCaption { get => aiUsageTokensCaption; private set => SetProperty(ref aiUsageTokensCaption, value); }
     public string WorkerStatusLabel { get => workerStatusLabel; private set => SetProperty(ref workerStatusLabel, value); }
     public string WorkerStatusDetail { get => workerStatusDetail; private set => SetProperty(ref workerStatusDetail, value); }
     public string CampaignNote { get => campaignNote; private set => SetProperty(ref campaignNote, value); }
@@ -122,6 +134,14 @@ public sealed class DashboardViewModel : PageViewModelBase
         var catalogMetrics = await productService.GetSummaryMetricsAsync(ct);
         CatalogProductsCountText = catalogMetrics.TotalActiveProducts.ToString();
         CatalogAffiliateCoverageText = $"{catalogMetrics.ProductsWithAffiliateLinks} SP có link · {catalogMetrics.TotalActiveAffiliateLinks} link Affiliate";
+
+        var contentMetrics = await contentService.GetSummaryMetricsAsync(ct);
+        ContentDraftsCountText = contentMetrics.TotalActiveDrafts.ToString();
+        ContentDraftsBreakdownText = $"{contentMetrics.AwaitingReviewCount} chờ duyệt · {contentMetrics.ApprovedDryOnlyCount} đã duyệt nội bộ";
+
+        var aiUsage = await contentService.GetUsageSummaryAsync(ct);
+        AiUsageTodayText = $"{aiUsage.GenerationsUsed} / {aiUsage.DailyCallLimit} lượt";
+        AiUsageTokensCaption = $"{aiUsage.ActualTotalTokens:N0} / {aiUsage.DailyTokenLimit:N0} token · {aiUsage.CacheHits} cache hit";
 
         var receipts = await repository.GetPublishingReceiptsAsync(ct);
         var livePublished = receipts.Count(r => !r.IsDryRun && r.Status == PublishingStatus.Published);

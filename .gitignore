@@ -35,6 +35,7 @@ src/**
 !src/**/*.cs
 !src/**/*.csproj
 !src/**/*.xaml
+!src/AffiliateFactory.Application/Prompts/*.json
 
 tests/**
 !tests/*/

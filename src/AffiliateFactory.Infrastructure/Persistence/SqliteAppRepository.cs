@@ -258,8 +258,18 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         await using var conn = await OpenAsync(ct);
         await conn.ExecuteAsync(new CommandDefinition(
             """
-            INSERT INTO ContentDrafts (Id, ProductId, Channel, TitleIntro, BodyText, DisclosureText, MediaKey, ContentDigestSha256, ReviewStatus, IsDryRun, ReviewedUtc, CreatedUtc, UpdatedUtc)
-            VALUES (@Id, @ProductId, @Channel, @TitleIntro, @BodyText, @DisclosureText, @MediaKey, @ContentDigestSha256, @ReviewStatus, @IsDryRun, @ReviewedUtc, @CreatedUtc, @UpdatedUtc)
+            INSERT INTO ContentDrafts (
+                Id, ProductId, Channel, TitleIntro, BodyText, DisclosureText, MediaKey, ContentDigestSha256,
+                ReviewStatus, IsDryRun, ReviewedUtc, CreatedUtc, UpdatedUtc,
+                AffiliateLinkId, ProviderName, ModelId, PromptVersion, ContentType, Style, Length,
+                CallToAction, HashtagsJson, ReferencedFactsJson, ValidationWarningsJson,
+                AppendedAffiliateUrl, AffiliateEligibilityStatus, VariantIndex, IsArchived)
+            VALUES (
+                @Id, @ProductId, @Channel, @TitleIntro, @BodyText, @DisclosureText, @MediaKey, @ContentDigestSha256,
+                @ReviewStatus, @IsDryRun, @ReviewedUtc, @CreatedUtc, @UpdatedUtc,
+                @AffiliateLinkId, @ProviderName, @ModelId, @PromptVersion, @ContentType, @Style, @Length,
+                @CallToAction, @HashtagsJson, @ReferencedFactsJson, @ValidationWarningsJson,
+                @AppendedAffiliateUrl, @AffiliateEligibilityStatus, @VariantIndex, @IsArchived)
             ON CONFLICT(Id) DO UPDATE SET
                 TitleIntro = excluded.TitleIntro,
                 BodyText = excluded.BodyText,
@@ -269,7 +279,22 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
                 ReviewStatus = excluded.ReviewStatus,
                 IsDryRun = excluded.IsDryRun,
                 ReviewedUtc = excluded.ReviewedUtc,
-                UpdatedUtc = excluded.UpdatedUtc;
+                UpdatedUtc = excluded.UpdatedUtc,
+                AffiliateLinkId = excluded.AffiliateLinkId,
+                ProviderName = excluded.ProviderName,
+                ModelId = excluded.ModelId,
+                PromptVersion = excluded.PromptVersion,
+                ContentType = excluded.ContentType,
+                Style = excluded.Style,
+                Length = excluded.Length,
+                CallToAction = excluded.CallToAction,
+                HashtagsJson = excluded.HashtagsJson,
+                ReferencedFactsJson = excluded.ReferencedFactsJson,
+                ValidationWarningsJson = excluded.ValidationWarningsJson,
+                AppendedAffiliateUrl = excluded.AppendedAffiliateUrl,
+                AffiliateEligibilityStatus = excluded.AffiliateEligibilityStatus,
+                VariantIndex = excluded.VariantIndex,
+                IsArchived = excluded.IsArchived;
             """,
             new
             {
@@ -285,7 +310,22 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
                 IsDryRun = draft.IsDryRun ? 1 : 0,
                 ReviewedUtc = FormatUtc(draft.ReviewedUtc),
                 CreatedUtc = draft.CreatedUtc.ToString("O"),
-                UpdatedUtc = draft.UpdatedUtc.ToString("O")
+                UpdatedUtc = draft.UpdatedUtc.ToString("O"),
+                draft.AffiliateLinkId,
+                draft.ProviderName,
+                draft.ModelId,
+                draft.PromptVersion,
+                ContentType = draft.ContentType.ToString(),
+                Style = draft.Style.ToString(),
+                Length = draft.Length.ToString(),
+                draft.CallToAction,
+                HashtagsJson = SerializeStringList(draft.Hashtags),
+                ReferencedFactsJson = SerializeStringList(draft.ReferencedFacts),
+                ValidationWarningsJson = SerializeStringList(draft.ValidationWarnings),
+                draft.AppendedAffiliateUrl,
+                AffiliateEligibilityStatus = draft.AffiliateEligibilityStatus.ToString(),
+                draft.VariantIndex,
+                IsArchived = draft.IsArchived ? 1 : 0
             },
             cancellationToken: ct));
     }
@@ -298,12 +338,21 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         return row == null ? null : MapContentDraft(row);
     }
 
-    public async Task<IReadOnlyList<ContentDraft>> GetContentDraftsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ContentDraft>> GetContentDraftsAsync(bool includeArchived = false, CancellationToken ct = default)
     {
         await using var conn = await OpenAsync(ct);
-        var rows = await conn.QueryAsync<ContentDraftRow>(new CommandDefinition(
-            "SELECT * FROM ContentDrafts ORDER BY CreatedUtc DESC;", cancellationToken: ct));
+        var sql = includeArchived
+            ? "SELECT * FROM ContentDrafts ORDER BY CreatedUtc DESC;"
+            : "SELECT * FROM ContentDrafts WHERE IsArchived = 0 ORDER BY CreatedUtc DESC;";
+        var rows = await conn.QueryAsync<ContentDraftRow>(new CommandDefinition(sql, cancellationToken: ct));
         return rows.Select(MapContentDraft).ToArray();
+    }
+
+    public async Task DeleteContentDraftAsync(string id, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM ContentDrafts WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
     }
 
     public async Task UpsertOpportunityAsync(Opportunity opportunity, CancellationToken ct = default)
@@ -633,10 +682,37 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
 
     private static ContentDraft MapContentDraft(ContentDraftRow r) => new(
         r.Id, r.ProductId, Enum.Parse<SocialChannel>(r.Channel), r.TitleIntro, r.BodyText, r.DisclosureText,
-        r.MediaKey, r.ContentDigestSha256, Enum.Parse<ReviewStatus>(r.ReviewStatus), r.IsDryRun != 0,
+        r.MediaKey, r.ContentDigestSha256,
+        Enum.TryParse<ReviewStatus>(r.ReviewStatus, out var rs) ? rs : ReviewStatus.NeedsReview,
+        r.IsDryRun != 0,
         ParseUtc(r.ReviewedUtc),
         DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
-        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture),
+        r.AffiliateLinkId,
+        r.ProviderName,
+        r.ModelId,
+        r.PromptVersion,
+        Enum.TryParse<ContentType>(r.ContentType, out var ct) ? ct : ContentType.ThreadsPost,
+        Enum.TryParse<ContentStyle>(r.Style, out var cs) ? cs : ContentStyle.FriendlyConversational,
+        Enum.TryParse<ContentLength>(r.Length, out var cl) ? cl : ContentLength.Medium,
+        r.CallToAction,
+        DeserializeStringList(r.HashtagsJson),
+        DeserializeStringList(r.ReferencedFactsJson),
+        DeserializeStringList(r.ValidationWarningsJson),
+        r.AppendedAffiliateUrl,
+        Enum.TryParse<EligibilityStatus>(r.AffiliateEligibilityStatus, out var es) ? es : EligibilityStatus.Blocked,
+        r.VariantIndex <= 0 ? 1 : r.VariantIndex,
+        r.IsArchived != 0);
+
+    private static string? SerializeStringList(IReadOnlyList<string>? values) =>
+        values is { Count: > 0 } ? JsonSerializer.Serialize(values) : null;
+
+    private static IReadOnlyList<string>? DeserializeStringList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<string[]>(json); }
+        catch (JsonException) { return null; }
+    }
 
     private static PublishingReceipt MapReceipt(PublishingReceiptRow r) => new(
         r.Id, r.DeduplicationKey, Enum.Parse<SocialChannel>(r.Channel), r.TargetId,
@@ -736,6 +812,21 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         public string? ReviewedUtc { get; set; }
         public string CreatedUtc { get; set; } = "";
         public string UpdatedUtc { get; set; } = "";
+        public string? AffiliateLinkId { get; set; }
+        public string? ProviderName { get; set; }
+        public string? ModelId { get; set; }
+        public string? PromptVersion { get; set; }
+        public string? ContentType { get; set; }
+        public string? Style { get; set; }
+        public string? Length { get; set; }
+        public string? CallToAction { get; set; }
+        public string? HashtagsJson { get; set; }
+        public string? ReferencedFactsJson { get; set; }
+        public string? ValidationWarningsJson { get; set; }
+        public string? AppendedAffiliateUrl { get; set; }
+        public string? AffiliateEligibilityStatus { get; set; }
+        public int VariantIndex { get; set; } = 1;
+        public int IsArchived { get; set; }
     }
 
     private sealed class OpportunityRow
@@ -764,6 +855,21 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         public string? ReviewedUtc { get; set; }
         public string CreatedUtc { get; set; } = "";
         public string UpdatedUtc { get; set; } = "";
+        public string? AffiliateLinkId { get; set; }
+        public string? ProviderName { get; set; }
+        public string? ModelId { get; set; }
+        public string? PromptVersion { get; set; }
+        public string? ContentType { get; set; }
+        public string? Style { get; set; }
+        public string? Length { get; set; }
+        public string? CallToAction { get; set; }
+        public string? HashtagsJson { get; set; }
+        public string? ReferencedFactsJson { get; set; }
+        public string? ValidationWarningsJson { get; set; }
+        public string? AppendedAffiliateUrl { get; set; }
+        public string? AffiliateEligibilityStatus { get; set; }
+        public int VariantIndex { get; set; } = 1;
+        public int IsArchived { get; set; }
     }
 
     private sealed class PublishingReceiptRow
