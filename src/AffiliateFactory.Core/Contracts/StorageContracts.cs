@@ -10,6 +10,11 @@ public interface IDatabaseInitializer
     Task<IReadOnlyList<string>> GetAppliedMigrationsAsync(CancellationToken ct = default);
 }
 
+public sealed record CandidatePromotionEntry(
+    ProductCandidate UpdatedCandidate,
+    Product NewProduct,
+    AffiliateLink? OptionalAffiliateLink);
+
 public interface IAppRepository
 {
     Task UpsertAccountAsync(Account account, CancellationToken ct = default);
@@ -31,6 +36,13 @@ public interface IAppRepository
     Task<ContentDraft?> GetContentDraftByIdAsync(string id, CancellationToken ct = default);
     Task<IReadOnlyList<ContentDraft>> GetContentDraftsAsync(bool includeArchived = false, CancellationToken ct = default);
     Task DeleteContentDraftAsync(string id, CancellationToken ct = default);
+
+    Task InsertDiscoveryBatchAndCandidatesAsync(DiscoveryBatch batch, IReadOnlyList<ProductCandidate> candidates, CancellationToken ct = default);
+    Task UpsertProductCandidateAsync(ProductCandidate candidate, CancellationToken ct = default);
+    Task<ProductCandidate?> GetProductCandidateByIdAsync(string id, CancellationToken ct = default);
+    Task<IReadOnlyList<ProductCandidate>> GetProductCandidatesAsync(bool includeArchived = false, CancellationToken ct = default);
+    Task<IReadOnlyList<DiscoveryBatch>> GetRecentDiscoveryBatchesAsync(int limit = 20, CancellationToken ct = default);
+    Task PromoteCandidatesTransactionAsync(IReadOnlyList<CandidatePromotionEntry> entries, CancellationToken ct = default);
 
     Task UpsertOpportunityAsync(Opportunity opportunity, CancellationToken ct = default);
     Task<IReadOnlyList<Opportunity>> GetOpportunitiesAsync(CancellationToken ct = default);

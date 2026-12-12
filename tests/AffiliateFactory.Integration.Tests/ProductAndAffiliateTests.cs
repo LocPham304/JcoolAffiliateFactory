@@ -330,13 +330,14 @@ public sealed class ProductAndAffiliateTests : IDisposable
                 """);
         }
 
-        // Run production initializer -> should apply 002 & 003 transactionally without losing any T04 rows
+        // Run production initializer -> should apply 002, 003 & 004 transactionally without losing any T04 rows
         var initializer = new SqliteDatabaseInitializer(factory, TimeProvider.System);
         await initializer.InitializeAsync();
         var migrations = await initializer.GetAppliedMigrationsAsync();
-        Assert.Equal(3, migrations.Count);
+        Assert.Equal(4, migrations.Count);
         Assert.Contains("002_ProductCatalogAndAffiliateLinks", migrations);
         Assert.Contains("003_ContentStudioDrafts", migrations);
+        Assert.Contains("004_ProductDiscovery", migrations);
 
         var repo = new SqliteAppRepository(factory, new SensitiveDataRedactor());
         var gemini = (await repo.GetAccountsAsync()).FirstOrDefault(a => a.Id == "acc-gemini");

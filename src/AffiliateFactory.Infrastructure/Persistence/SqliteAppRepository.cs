@@ -355,6 +355,278 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
             "DELETE FROM ContentDrafts WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
     }
 
+    public async Task InsertDiscoveryBatchAndCandidatesAsync(
+        DiscoveryBatch batch,
+        IReadOnlyList<ProductCandidate> candidates,
+        CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        try
+        {
+            await conn.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO DiscoveryBatches (Id, ProviderId, SourceKind, SourceReference, TotalRows, ValidRows, DuplicateRows, InvalidRows, CreatedUtc)
+                VALUES (@Id, @ProviderId, @SourceKind, @SourceReference, @TotalRows, @ValidRows, @DuplicateRows, @InvalidRows, @CreatedUtc);
+                """,
+                new
+                {
+                    batch.Id,
+                    batch.ProviderId,
+                    SourceKind = batch.SourceKind.ToString(),
+                    batch.SourceReference,
+                    batch.TotalRows,
+                    batch.ValidRows,
+                    batch.DuplicateRows,
+                    batch.InvalidRows,
+                    CreatedUtc = batch.CreatedUtc.ToString("O")
+                },
+                transaction: tx,
+                cancellationToken: ct));
+
+            if (candidates.Count > 0)
+            {
+                const string insertSql = """
+                    INSERT INTO ProductCandidates (
+                        Id, BatchId, Marketplace, OriginalUrl, CanonicalProductKey, ProductTitle, Description, Category,
+                        CurrentPriceVnd, OriginalPriceVnd, ShopName, Specifications, ImageReference, AffiliateUrl,
+                        CommissionRate, EstimatedCommissionVnd, SourceProvider, SourceReference, MetadataVerificationStatus,
+                        DiscoveredAtUtc, LastVerifiedAtUtc, CandidateStatus, DuplicateProductId, DuplicateCandidateId,
+                        ImportedProductId, ValidationWarningsJson, CreatedUtc, UpdatedUtc)
+                    VALUES (
+                        @Id, @BatchId, @Marketplace, @OriginalUrl, @CanonicalProductKey, @ProductTitle, @Description, @Category,
+                        @CurrentPriceVnd, @OriginalPriceVnd, @ShopName, @Specifications, @ImageReference, @AffiliateUrl,
+                        @CommissionRate, @EstimatedCommissionVnd, @SourceProvider, @SourceReference, @MetadataVerificationStatus,
+                        @DiscoveredAtUtc, @LastVerifiedAtUtc, @CandidateStatus, @DuplicateProductId, @DuplicateCandidateId,
+                        @ImportedProductId, @ValidationWarningsJson, @CreatedUtc, @UpdatedUtc);
+                    """;
+
+                foreach (var c in candidates)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        insertSql,
+                        ToCandidateParams(c),
+                        transaction: tx,
+                        cancellationToken: ct));
+                }
+            }
+
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+    }
+
+    public async Task UpsertProductCandidateAsync(ProductCandidate candidate, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO ProductCandidates (
+                Id, BatchId, Marketplace, OriginalUrl, CanonicalProductKey, ProductTitle, Description, Category,
+                CurrentPriceVnd, OriginalPriceVnd, ShopName, Specifications, ImageReference, AffiliateUrl,
+                CommissionRate, EstimatedCommissionVnd, SourceProvider, SourceReference, MetadataVerificationStatus,
+                DiscoveredAtUtc, LastVerifiedAtUtc, CandidateStatus, DuplicateProductId, DuplicateCandidateId,
+                ImportedProductId, ValidationWarningsJson, CreatedUtc, UpdatedUtc)
+            VALUES (
+                @Id, @BatchId, @Marketplace, @OriginalUrl, @CanonicalProductKey, @ProductTitle, @Description, @Category,
+                @CurrentPriceVnd, @OriginalPriceVnd, @ShopName, @Specifications, @ImageReference, @AffiliateUrl,
+                @CommissionRate, @EstimatedCommissionVnd, @SourceProvider, @SourceReference, @MetadataVerificationStatus,
+                @DiscoveredAtUtc, @LastVerifiedAtUtc, @CandidateStatus, @DuplicateProductId, @DuplicateCandidateId,
+                @ImportedProductId, @ValidationWarningsJson, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                Marketplace = excluded.Marketplace,
+                OriginalUrl = excluded.OriginalUrl,
+                CanonicalProductKey = excluded.CanonicalProductKey,
+                ProductTitle = excluded.ProductTitle,
+                Description = excluded.Description,
+                Category = excluded.Category,
+                CurrentPriceVnd = excluded.CurrentPriceVnd,
+                OriginalPriceVnd = excluded.OriginalPriceVnd,
+                ShopName = excluded.ShopName,
+                Specifications = excluded.Specifications,
+                ImageReference = excluded.ImageReference,
+                AffiliateUrl = excluded.AffiliateUrl,
+                CommissionRate = excluded.CommissionRate,
+                EstimatedCommissionVnd = excluded.EstimatedCommissionVnd,
+                SourceReference = excluded.SourceReference,
+                MetadataVerificationStatus = excluded.MetadataVerificationStatus,
+                LastVerifiedAtUtc = excluded.LastVerifiedAtUtc,
+                CandidateStatus = excluded.CandidateStatus,
+                DuplicateProductId = excluded.DuplicateProductId,
+                DuplicateCandidateId = excluded.DuplicateCandidateId,
+                ImportedProductId = excluded.ImportedProductId,
+                ValidationWarningsJson = excluded.ValidationWarningsJson,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            ToCandidateParams(candidate),
+            cancellationToken: ct));
+    }
+
+    public async Task<ProductCandidate?> GetProductCandidateByIdAsync(string id, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<ProductCandidateRow>(new CommandDefinition(
+            "SELECT * FROM ProductCandidates WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
+        return row == null ? null : MapCandidate(row);
+    }
+
+    public async Task<IReadOnlyList<ProductCandidate>> GetProductCandidatesAsync(bool includeArchived = false, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var sql = includeArchived
+            ? "SELECT * FROM ProductCandidates ORDER BY DiscoveredAtUtc DESC, Id DESC;"
+            : "SELECT * FROM ProductCandidates WHERE CandidateStatus != 'Archived' ORDER BY DiscoveredAtUtc DESC, Id DESC;";
+        var rows = await conn.QueryAsync<ProductCandidateRow>(new CommandDefinition(sql, cancellationToken: ct));
+        return rows.Select(MapCandidate).ToArray();
+    }
+
+    public async Task<IReadOnlyList<DiscoveryBatch>> GetRecentDiscoveryBatchesAsync(int limit = 20, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<DiscoveryBatchRow>(new CommandDefinition(
+            "SELECT * FROM DiscoveryBatches ORDER BY CreatedUtc DESC LIMIT @Limit;",
+            new { Limit = Math.Clamp(limit, 1, 100) },
+            cancellationToken: ct));
+        return rows.Select(r => new DiscoveryBatch(
+            r.Id,
+            r.ProviderId,
+            Enum.TryParse<DiscoverySourceKind>(r.SourceKind, out var sk) ? sk : DiscoverySourceKind.ManualUrl,
+            r.SourceReference,
+            r.TotalRows,
+            r.ValidRows,
+            r.DuplicateRows,
+            r.InvalidRows,
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture))).ToArray();
+    }
+
+    public async Task PromoteCandidatesTransactionAsync(
+        IReadOnlyList<CandidatePromotionEntry> entries,
+        CancellationToken ct = default)
+    {
+        if (entries.Count == 0) return;
+
+        await using var conn = await OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        try
+        {
+            const string insertProductSql = """
+                INSERT INTO Products (
+                    Id, ProductKey, Marketplace, SourceUrl, Title, Category, ImageUrl, MetadataStatus, Notes,
+                    Description, CurrentPriceVnd, OriginalPriceVnd, ShopName, Specifications, LocalImagePathsJson,
+                    MetadataSource, LastVerifiedUtc, IsArchived, CreatedUtc, UpdatedUtc)
+                VALUES (
+                    @Id, @ProductKey, @Marketplace, @SourceUrl, @Title, @Category, @ImageUrl, @MetadataStatus, @Notes,
+                    @Description, @CurrentPriceVnd, @OriginalPriceVnd, @ShopName, @Specifications, @LocalImagePathsJson,
+                    @MetadataSource, @LastVerifiedUtc, @IsArchived, @CreatedUtc, @UpdatedUtc);
+                """;
+
+            const string insertLinkSql = """
+                INSERT INTO AffiliateLinks (
+                    Id, ProductId, ProviderName, OriginalUrl, ConvertedUrl, CommissionPercent, EstimatedCommissionVnd,
+                    AttributionStatus, EligibilityStatus, ConversionMethod, VerificationStatus, LastVerifiedUtc, Notes,
+                    IsArchived, CreatedUtc, UpdatedUtc)
+                VALUES (
+                    @Id, @ProductId, @ProviderName, @OriginalUrl, @ConvertedUrl, @CommissionPercent, @EstimatedCommissionVnd,
+                    @AttributionStatus, @EligibilityStatus, @ConversionMethod, @VerificationStatus, @LastVerifiedUtc, @Notes,
+                    @IsArchived, @CreatedUtc, @UpdatedUtc);
+                """;
+
+            const string updateCandidateSql = """
+                UPDATE ProductCandidates SET
+                    CandidateStatus = @CandidateStatus,
+                    ImportedProductId = @ImportedProductId,
+                    ValidationWarningsJson = @ValidationWarningsJson,
+                    UpdatedUtc = @UpdatedUtc
+                WHERE Id = @Id;
+                """;
+
+            foreach (var entry in entries)
+            {
+                ct.ThrowIfCancellationRequested();
+                var p = entry.NewProduct;
+                await conn.ExecuteAsync(new CommandDefinition(
+                    insertProductSql,
+                    new
+                    {
+                        p.Id,
+                        p.ProductKey,
+                        p.Marketplace,
+                        p.SourceUrl,
+                        p.Title,
+                        p.Category,
+                        p.ImageUrl,
+                        MetadataStatus = p.MetadataStatus.ToString(),
+                        p.Notes,
+                        p.Description,
+                        CurrentPriceVnd = FormatDecimal(p.CurrentPriceVnd),
+                        OriginalPriceVnd = FormatDecimal(p.OriginalPriceVnd),
+                        p.ShopName,
+                        p.Specifications,
+                        LocalImagePathsJson = p.LocalImagePaths is { Count: > 0 } ? JsonSerializer.Serialize(p.LocalImagePaths) : null,
+                        p.MetadataSource,
+                        LastVerifiedUtc = FormatUtc(p.LastVerifiedUtc),
+                        IsArchived = p.IsArchived ? 1 : 0,
+                        CreatedUtc = p.CreatedUtc.ToString("O"),
+                        UpdatedUtc = p.UpdatedUtc.ToString("O")
+                    },
+                    transaction: tx,
+                    cancellationToken: ct));
+
+                if (entry.OptionalAffiliateLink is { } link)
+                {
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        insertLinkSql,
+                        new
+                        {
+                            link.Id,
+                            link.ProductId,
+                            link.ProviderName,
+                            link.OriginalUrl,
+                            link.ConvertedUrl,
+                            CommissionPercent = FormatDecimal(link.CommissionPercent),
+                            EstimatedCommissionVnd = FormatDecimal(link.EstimatedCommissionVnd),
+                            AttributionStatus = link.AttributionStatus.ToString(),
+                            EligibilityStatus = link.EligibilityStatus.ToString(),
+                            ConversionMethod = link.ConversionMethod.ToString(),
+                            VerificationStatus = link.VerificationStatus.ToString(),
+                            LastVerifiedUtc = FormatUtc(link.LastVerifiedUtc),
+                            link.Notes,
+                            IsArchived = link.IsArchived ? 1 : 0,
+                            CreatedUtc = link.CreatedUtc.ToString("O"),
+                            UpdatedUtc = link.UpdatedUtc.ToString("O")
+                        },
+                        transaction: tx,
+                        cancellationToken: ct));
+                }
+
+                await conn.ExecuteAsync(new CommandDefinition(
+                    updateCandidateSql,
+                    new
+                    {
+                        entry.UpdatedCandidate.Id,
+                        CandidateStatus = entry.UpdatedCandidate.CandidateStatus.ToString(),
+                        entry.UpdatedCandidate.ImportedProductId,
+                        ValidationWarningsJson = SerializeStringList(entry.UpdatedCandidate.ValidationWarnings),
+                        UpdatedUtc = entry.UpdatedCandidate.UpdatedUtc.ToString("O")
+                    },
+                    transaction: tx,
+                    cancellationToken: ct));
+            }
+
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+    }
+
     public async Task UpsertOpportunityAsync(Opportunity opportunity, CancellationToken ct = default)
     {
         await using var conn = await OpenAsync(ct);
@@ -632,14 +904,16 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
                 (SELECT COUNT(*) FROM AIUsages) AS AiUsageRecords,
                 (SELECT COUNT(*) FROM ActivityLogs) AS ActivityLogs,
                 (SELECT COUNT(*) FROM AppSettings) AS AppSettings,
-                (SELECT COUNT(*) FROM SchemaMigrations) AS AppliedMigrations;
+                (SELECT COUNT(*) FROM SchemaMigrations) AS AppliedMigrations,
+                (SELECT COUNT(*) FROM ProductCandidates) AS ProductCandidates;
             """,
             cancellationToken: ct));
 
         return new DatabaseSummary(
             row.Accounts, row.Products, row.AffiliateLinks, row.ContentDrafts,
             row.Opportunities, row.ReplyDrafts, row.PublishingReceipts,
-            row.AiUsageRecords, row.ActivityLogs, row.AppSettings, row.AppliedMigrations);
+            row.AiUsageRecords, row.ActivityLogs, row.AppSettings, row.AppliedMigrations,
+            row.ProductCandidates);
     }
 
     private static Product MapProduct(ProductRow r)
@@ -918,6 +1192,68 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         public string CreatedUtc { get; set; } = "";
     }
 
+    private static object ToCandidateParams(ProductCandidate c) => new
+    {
+        c.Id,
+        c.BatchId,
+        c.Marketplace,
+        c.OriginalUrl,
+        c.CanonicalProductKey,
+        c.ProductTitle,
+        c.Description,
+        c.Category,
+        CurrentPriceVnd = FormatDecimal(c.CurrentPriceVnd),
+        OriginalPriceVnd = FormatDecimal(c.OriginalPriceVnd),
+        c.ShopName,
+        c.Specifications,
+        c.ImageReference,
+        c.AffiliateUrl,
+        CommissionRate = FormatDecimal(c.CommissionRate),
+        EstimatedCommissionVnd = FormatDecimal(c.EstimatedCommissionVnd),
+        c.SourceProvider,
+        c.SourceReference,
+        MetadataVerificationStatus = c.MetadataVerificationStatus.ToString(),
+        DiscoveredAtUtc = c.DiscoveredAtUtc.ToString("O"),
+        LastVerifiedAtUtc = FormatUtc(c.LastVerifiedAtUtc),
+        CandidateStatus = c.CandidateStatus.ToString(),
+        c.DuplicateProductId,
+        c.DuplicateCandidateId,
+        c.ImportedProductId,
+        ValidationWarningsJson = SerializeStringList(c.ValidationWarnings),
+        CreatedUtc = c.CreatedUtc.ToString("O"),
+        UpdatedUtc = c.UpdatedUtc.ToString("O")
+    };
+
+    private static ProductCandidate MapCandidate(ProductCandidateRow r) => new(
+        r.Id,
+        r.BatchId,
+        r.Marketplace,
+        r.OriginalUrl,
+        r.CanonicalProductKey,
+        r.ProductTitle,
+        r.Description,
+        r.Category,
+        ParseDecimal(r.CurrentPriceVnd),
+        ParseDecimal(r.OriginalPriceVnd),
+        r.ShopName,
+        r.Specifications,
+        r.ImageReference,
+        r.AffiliateUrl,
+        ParseDecimal(r.CommissionRate),
+        ParseDecimal(r.EstimatedCommissionVnd),
+        r.SourceProvider,
+        r.SourceReference,
+        Enum.TryParse<MetadataStatus>(r.MetadataVerificationStatus, out var ms) ? ms : MetadataStatus.Unverified,
+        DateTimeOffset.Parse(r.DiscoveredAtUtc, CultureInfo.InvariantCulture),
+        ParseUtc(r.LastVerifiedAtUtc),
+        Enum.TryParse<CandidateStatus>(r.CandidateStatus, out var cs) ? cs : CandidateStatus.New,
+        r.DuplicateProductId,
+        r.DuplicateCandidateId,
+        r.ImportedProductId,
+        DeserializeStringList(r.ValidationWarningsJson),
+        DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+
     private sealed class SummaryRow
     {
         public int Accounts { get; set; }
@@ -931,5 +1267,51 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         public int ActivityLogs { get; set; }
         public int AppSettings { get; set; }
         public int AppliedMigrations { get; set; }
+        public int ProductCandidates { get; set; }
+    }
+
+    private sealed class DiscoveryBatchRow
+    {
+        public string Id { get; set; } = "";
+        public string ProviderId { get; set; } = "";
+        public string SourceKind { get; set; } = "";
+        public string? SourceReference { get; set; }
+        public int TotalRows { get; set; }
+        public int ValidRows { get; set; }
+        public int DuplicateRows { get; set; }
+        public int InvalidRows { get; set; }
+        public string CreatedUtc { get; set; } = "";
+    }
+
+    private sealed class ProductCandidateRow
+    {
+        public string Id { get; set; } = "";
+        public string? BatchId { get; set; }
+        public string Marketplace { get; set; } = "";
+        public string OriginalUrl { get; set; } = "";
+        public string CanonicalProductKey { get; set; } = "";
+        public string? ProductTitle { get; set; }
+        public string? Description { get; set; }
+        public string? Category { get; set; }
+        public string? CurrentPriceVnd { get; set; }
+        public string? OriginalPriceVnd { get; set; }
+        public string? ShopName { get; set; }
+        public string? Specifications { get; set; }
+        public string? ImageReference { get; set; }
+        public string? AffiliateUrl { get; set; }
+        public string? CommissionRate { get; set; }
+        public string? EstimatedCommissionVnd { get; set; }
+        public string SourceProvider { get; set; } = "";
+        public string? SourceReference { get; set; }
+        public string MetadataVerificationStatus { get; set; } = "";
+        public string DiscoveredAtUtc { get; set; } = "";
+        public string? LastVerifiedAtUtc { get; set; }
+        public string CandidateStatus { get; set; } = "";
+        public string? DuplicateProductId { get; set; }
+        public string? DuplicateCandidateId { get; set; }
+        public string? ImportedProductId { get; set; }
+        public string? ValidationWarningsJson { get; set; }
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
     }
 }

@@ -243,6 +243,62 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             ALTER TABLE ContentDrafts ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;
             CREATE INDEX IF NOT EXISTS IX_ContentDrafts_IsArchived ON ContentDrafts(IsArchived);
             CREATE INDEX IF NOT EXISTS IX_ContentDrafts_AffiliateLinkId ON ContentDrafts(AffiliateLinkId);
+            """),
+        new(
+            "004",
+            "ProductDiscovery",
+            """
+            CREATE TABLE IF NOT EXISTS DiscoveryBatches (
+                Id TEXT PRIMARY KEY NOT NULL,
+                ProviderId TEXT NOT NULL,
+                SourceKind TEXT NOT NULL,
+                SourceReference TEXT NULL,
+                TotalRows INTEGER NOT NULL DEFAULT 0,
+                ValidRows INTEGER NOT NULL DEFAULT 0,
+                DuplicateRows INTEGER NOT NULL DEFAULT 0,
+                InvalidRows INTEGER NOT NULL DEFAULT 0,
+                CreatedUtc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_DiscoveryBatches_CreatedUtc ON DiscoveryBatches(CreatedUtc DESC);
+
+            CREATE TABLE IF NOT EXISTS ProductCandidates (
+                Id TEXT PRIMARY KEY NOT NULL,
+                BatchId TEXT NULL,
+                Marketplace TEXT NOT NULL,
+                OriginalUrl TEXT NOT NULL,
+                CanonicalProductKey TEXT NOT NULL,
+                ProductTitle TEXT NULL,
+                Description TEXT NULL,
+                Category TEXT NULL,
+                CurrentPriceVnd TEXT NULL,
+                OriginalPriceVnd TEXT NULL,
+                ShopName TEXT NULL,
+                Specifications TEXT NULL,
+                ImageReference TEXT NULL,
+                AffiliateUrl TEXT NULL,
+                CommissionRate TEXT NULL,
+                EstimatedCommissionVnd TEXT NULL,
+                SourceProvider TEXT NOT NULL,
+                SourceReference TEXT NULL,
+                MetadataVerificationStatus TEXT NOT NULL DEFAULT 'Unverified',
+                DiscoveredAtUtc TEXT NOT NULL,
+                LastVerifiedAtUtc TEXT NULL,
+                CandidateStatus TEXT NOT NULL,
+                DuplicateProductId TEXT NULL,
+                DuplicateCandidateId TEXT NULL,
+                ImportedProductId TEXT NULL,
+                ValidationWarningsJson TEXT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                FOREIGN KEY (BatchId) REFERENCES DiscoveryBatches(Id) ON DELETE SET NULL,
+                FOREIGN KEY (DuplicateProductId) REFERENCES Products(Id) ON DELETE SET NULL,
+                FOREIGN KEY (ImportedProductId) REFERENCES Products(Id) ON DELETE SET NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_ProductCandidates_Key ON ProductCandidates(CanonicalProductKey);
+            CREATE INDEX IF NOT EXISTS IX_ProductCandidates_Status ON ProductCandidates(CandidateStatus);
+            CREATE INDEX IF NOT EXISTS IX_ProductCandidates_Marketplace ON ProductCandidates(Marketplace);
+            CREATE INDEX IF NOT EXISTS IX_ProductCandidates_SourceProvider ON ProductCandidates(SourceProvider);
+            CREATE INDEX IF NOT EXISTS IX_ProductCandidates_OriginalUrl ON ProductCandidates(OriginalUrl);
             """)
     ];
 

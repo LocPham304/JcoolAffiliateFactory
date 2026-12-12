@@ -190,7 +190,7 @@
                                 CornerRadius="{StaticResource RadiusSmall}"
                                 Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVis}}">
                             <StackPanel>
-                                <TextBlock Text="Giai đoạn T06 · AI Studio" FontSize="11.5" FontWeight="SemiBold" />
+                                <TextBlock Text="Giai đoạn T07 · Hunter" FontSize="11.5" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding AppVersion}" FontSize="11.5" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>

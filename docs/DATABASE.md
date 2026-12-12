@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu · SQLite + Dapper
 
-**Phiên bản schema:** `003_ContentStudioDrafts` · **Ngày cập nhật:** 12/12/2026
+**Phiên bản schema:** `004_ProductDiscovery` · **Ngày cập nhật:** 12/12/2026
 
 ## 1. Quyết định kiến trúc đã phê duyệt
 
@@ -27,6 +27,7 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `001` | `InitialSchema` | Khởi tạo 10 bảng nghiệp vụ cốt lõi cùng khóa ngoại, ràng buộc duy nhất và chỉ mục |
 | `002` | `ProductCatalogAndAffiliateLinks` | Bổ sung cột danh mục sản phẩm (mô tả, giá hiện tại/giá gốc, cửa hàng, thông số, ảnh cục bộ JSON, nguồn metadata, `LastVerifiedUtc`, `IsArchived`), cột quản lý link affiliate (`ConversionMethod`, `VerificationStatus`, `LastVerifiedUtc`, `Notes`, `IsArchived`) và chỉ mục lọc (`IX_Products_Category`, `IX_Products_IsArchived`, `IX_AffiliateLinks_EligibilityStatus`, `IX_AffiliateLinks_IsArchived`). Nâng cấp không phá hủy dữ liệu T04 hiện có. |
 | `003` | `ContentStudioDrafts` | Mở rộng bảng `ContentDrafts` phục vụ AI Content Studio & Review Queue (`AffiliateLinkId`, `ProviderName`, `ModelId`, `PromptVersion`, `ContentType`, `Style`, `Length`, `CallToAction`, `HashtagsJson`, `ReferencedFactsJson`, `ValidationWarningsJson`, `AppendedAffiliateUrl`, `AffiliateEligibilityStatus`, `VariantIndex`, `IsArchived`) cùng chỉ mục `IX_ContentDrafts_IsArchived` và `IX_ContentDrafts_AffiliateLinkId`. Nâng cấp không phá hủy dữ liệu T04/T05 hiện có. |
+| `004` | `ProductDiscovery` | Tạo 2 bảng `DiscoveryBatches` và `ProductCandidates` cùng 6 chỉ mục (`IX_DiscoveryBatches_CreatedUtc`, `IX_ProductCandidates_Key`, `IX_ProductCandidates_Status`, `IX_ProductCandidates_Marketplace`, `IX_ProductCandidates_SourceProvider`, `IX_ProductCandidates_OriginalUrl`) phục vụ Product Hunter, lưu vết nguồn gốc, phát hiện trùng lặp và đưa hàng loạt vào `Products` trong 1 transaction nguyên tử. Nâng cấp không phá hủy dữ liệu T04–T06 hiện có. |
 
 ## 3. Lược đồ 10 bảng cốt lõi (`001_InitialSchema`)
 
@@ -42,3 +43,5 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `AIUsages` | `Id` | `UNIQUE(ProviderName, PacificDate)` | `IX_AIUsages_Date`. Theo dõi số lượt HTTP, `GenerationCalls`, `CacheHits`, input/output/thought/total/reserved tokens, cờ `IsExhausted` và `RetryAfterUtc` theo ngày Pacific. |
 | `ActivityLogs` | `Id` | — | `IX_ActivityLogs_CreatedUtc`, `IX_ActivityLogs_CorrelationId`, `IX_ActivityLogs_Level`. Lưu nhật ký hoạt động đã lọc bí mật kèm `EventId` và `CorrelationId`. |
 | `AppSettings` | `Key` | — | Lưu cấu hình không nhạy cảm (provider mặc định `Gemini`, model ưu tiên `gemini-3.5-flash-lite`, trần `20`/`50000`, `ai.billing.enabled=false`, ngôn ngữ `vi-VN`, `Dark`, bộ đếm khởi động). |
+| `DiscoveryBatches` | `Id` | — | `IX_DiscoveryBatches_CreatedUtc`. Lưu thông tin từng lô nhập Product Hunter (nguồn `ManualUrl`/`Clipboard`/`CsvFile`, tham chiếu tệp, tổng dòng, hợp lệ, trùng, lỗi). |
+| `ProductCandidates` | `Id` | `FK BatchId -> DiscoveryBatches(Id) ON DELETE SET NULL`; `FK DuplicateProductId -> Products(Id) ON DELETE SET NULL`; `FK ImportedProductId -> Products(Id) ON DELETE SET NULL` | `IX_ProductCandidates_Key`, `IX_ProductCandidates_Status`, `IX_ProductCandidates_Marketplace`, `IX_ProductCandidates_SourceProvider`, `IX_ProductCandidates_OriginalUrl`. Lưu ứng viên sản phẩm chờ rà soát, metadata chưa rõ giữ `NULL`, cảnh báo kiểm định, liên kết affiliate tùy chọn (giữ `Blocked`), trạng thái vòng đời (`New`/`NeedsMetadata`/`ReadyForReview`/`Duplicate`/`Imported`/`Rejected`/`Archived`). |

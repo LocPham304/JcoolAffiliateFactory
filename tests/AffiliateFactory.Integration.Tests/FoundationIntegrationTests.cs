@@ -84,10 +84,11 @@ public sealed class FoundationIntegrationTests : IDisposable
             var bootstrap2 = host2.Services.GetRequiredService<AppBootstrapService>();
             var snap2 = await bootstrap2.InitializeAsync();
             Assert.Equal(2, snap2.StartupCount);
-            Assert.Equal(3, snap2.AppliedMigrations.Count);
+            Assert.Equal(4, snap2.AppliedMigrations.Count);
             Assert.Contains("001_InitialSchema", snap2.AppliedMigrations);
             Assert.Contains("002_ProductCatalogAndAffiliateLinks", snap2.AppliedMigrations);
             Assert.Contains("003_ContentStudioDrafts", snap2.AppliedMigrations);
+            Assert.Contains("004_ProductDiscovery", snap2.AppliedMigrations);
             Assert.Equal(1, snap2.Summary.Products);
             Assert.Equal(1, snap2.Summary.AffiliateLinks);
             Assert.Equal(1, snap2.Summary.ContentDrafts);

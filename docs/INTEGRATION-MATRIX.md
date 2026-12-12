@@ -1,6 +1,6 @@
-# Ma trận tích hợp · T06
+# Ma trận tích hợp · T07
 
-Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md) và [T06-REPORT.md](T06-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
+Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
 
 ## Google Gemini & Bảo mật thông tin xác thực
 
@@ -49,6 +49,14 @@ Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T
 | Lên lịch bài đăng Page & Insights | SUPPORTED BUT NOT TESTED | Tài liệu Graph API hỗ trợ; ngoài phạm vi T04. |
 | Đọc bình luận và trả lời thay mặt Page quản lý | REQUIRES PERMISSION | Cần `pages_read_user_content`, `pages_manage_engagement` và duyệt từng phản hồi. |
 | Trang cá nhân, Group bất kỳ, quét feed trái phép, bình luận hàng loạt | UNSUPPORTED | Không được Pages API hỗ trợ và bị cấm. |
+
+## Product Hunter & Nguồn khám phá sản phẩm (`IProductDiscoveryProvider`)
+
+| Thao tác | Trạng thái | Căn cứ và giới hạn |
+|---|---|---|
+| Nhập URL thủ công (đơn/hàng loạt), dán Clipboard, nhập tệp CSV tiếng Việt (UTF-8 / UTF-8 BOM, 16 cột), phát hiện trùng lặp lô/ứng viên/D03 & đưa hàng loạt vào D03 theo transaction nguyên tử (≥ 1.000 dòng) | VERIFIED | T07 §1–§3 (`ManualUrlDiscoveryProvider`, `ClipboardDiscoveryProvider`, `CsvDiscoveryProvider`, `ProductHunterService`, `Migration 004`, QA WPF thật `v0.7.0-t07` + đồng bộ D06 không cần khởi động lại). |
+| Shopee Open Platform API, TikTok Shop Partner API, Lazada Open Platform API | REQUIRES PERMISSION | Đã có điểm mở rộng `IProductDiscoveryProvider` nhưng chưa có tài khoản/khóa đối tác API chính thức; hiển thị trung thực `CHƯA CẤP QUYỀN / KHÔNG KHẢ DỤNG`. |
+| Scraping trang sàn bị hạn chế, vượt CAPTCHA, dùng cookie trái phép hoặc tự tải ảnh từ URL chưa được phép | UNSUPPORTED | Bị cấm tuyệt đối trong thiết kế. |
 
 ## Opportunity Engine
 

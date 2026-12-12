@@ -34,6 +34,7 @@ public sealed class ProductsViewModel : PageViewModelBase
     private readonly AffiliateLinkService affiliateLinkService;
     private readonly INavigationService navigationService;
     private readonly IShellFeedbackService feedback;
+    private int activeTabIndex;
 
     private string searchQuery = "";
     private string selectedMarketplace = "Tất cả sàn";
@@ -71,6 +72,7 @@ public sealed class ProductsViewModel : PageViewModelBase
     public ProductsViewModel(
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
+        ProductHunterService productHunterService,
         INavigationService navigationService,
         IShellFeedbackService feedback)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Products))
@@ -79,6 +81,7 @@ public sealed class ProductsViewModel : PageViewModelBase
         this.affiliateLinkService = affiliateLinkService;
         this.navigationService = navigationService;
         this.feedback = feedback;
+        Hunter = new ProductHunterViewModel(productHunterService, feedback);
 
         Products = [];
         Categories = ["Tất cả danh mục"];
@@ -100,6 +103,9 @@ public sealed class ProductsViewModel : PageViewModelBase
         this.productService.CatalogChanged += (_, _) => _ = RefreshAsync();
         this.affiliateLinkService.LinksChanged += (_, _) => _ = RefreshAsync();
     }
+
+    public ProductHunterViewModel Hunter { get; }
+    public int ActiveTabIndex { get => activeTabIndex; set => SetProperty(ref activeTabIndex, value); }
 
     public ObservableCollection<ProductRowViewModel> Products { get; }
     public ObservableCollection<string> Categories { get; }
@@ -247,6 +253,7 @@ public sealed class ProductsViewModel : PageViewModelBase
             SelectedCategory = "Tất cả danh mục";
 
         await ReloadQueryAsync(ct);
+        await Hunter.LoadAsync(ct);
     }
 
     private async Task ReloadQueryAsync(CancellationToken ct = default)

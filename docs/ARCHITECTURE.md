@@ -17,8 +17,8 @@ JcoolAffiliateFactory/
 ├── JcoolAffiliateFactory.sln
 ├── src/
 │   ├── AffiliateFactory.Core/           # Thực thể miền, enum trạng thái, hợp đồng, kiểm tra hợp lệ (không phụ thuộc tầng ngoài)
-│   ├── AffiliateFactory.Application/    # AiEngine, AIContentService, PromptTemplateLibrary (content-studio-v1.0.json), AccountManagerService, ProductService, AffiliateLinkService, PublishingService, DraftReviewService, AppBootstrapService
-│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration, DPAPI, GeminiProvider, ManualAffiliateProvider, Threads/Facebook clients, Serilog
+│   ├── AffiliateFactory.Application/    # AiEngine, AIContentService, PromptTemplateLibrary, ProductHunterService, AccountManagerService, ProductService, AffiliateLinkService, PublishingService, DraftReviewService, AppBootstrapService
+│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–004), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
 │   ├── AffiliateFactory.Worker/         # BackgroundExecutionService (IWorkerCoordinator), hủy bằng CancellationToken, cô lập lỗi
 │   └── AffiliateFactory.Desktop/        # WPF views, ViewModels, MVVM nhẹ, NavigationService, DI composition root, xử lý ngoại lệ toàn cục
 ├── tests/
@@ -26,8 +26,8 @@ JcoolAffiliateFactory/
 │   ├── AffiliateFactory.Application.Tests/
 │   └── AffiliateFactory.Integration.Tests/
 ├── prototypes/                          # Tham chiếu kỹ thuật T00 và T01 được bảo toàn
-├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T06 reports
-└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T06)
+├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T07 reports
+└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T07)
 ```
 
 Chiều phụ thuộc một chiều (không vòng lặp):
@@ -46,7 +46,7 @@ Chiều phụ thuộc một chiều (không vòng lặp):
 | `AiEngine` | [AiEngine.cs](../src/AffiliateFactory.Application/Services/AiEngine.cs) | Giữ nguyên `TestConnectionAsync`, `SelectAsync` (xác nhận Free Tier + JSON probe), `DraftAsync` (cache SHA-256 30 phút). |
 | `GeminiProvider` | [GeminiProvider.cs](../src/AffiliateFactory.Infrastructure/Providers/GeminiProvider.cs) | Giữ `x-goog-api-key`, cấm redirect, lọc model theo phiên bản, `countTokens`, cửa sổ 1 phút + ngày Pacific, backoff HTTP 429/5xx, chẩn đoán cố định `KeyRejected`. |
 | `ProtectedStore<T>`, `ICredentialStore` | [DpapiStores.cs](../src/AffiliateFactory.Infrastructure/Security/DpapiStores.cs) | Kho DPAPI riêng tại `%LOCALAPPDATA%\JcoolAffiliateFactory\App\credentials\credentials.dpapi`, khóa tệp độc quyền, xóa bộ nhớ đệm giải mã, phục hồi an toàn khi tệp lỗi. |
-| `IAffiliateProvider`, `ManualAffiliateProvider`, `IOpportunitySource` | [ManualAffiliateProvider.cs](../src/AffiliateFactory.Infrastructure/Providers/ManualAffiliateProvider.cs) | Nhập tay ưu tiên, giữ trường thiếu là `null`, chặn URL/số sai. |
+| `IAffiliateProvider`, `ManualAffiliateProvider`, `IOpportunitySource`, `IProductDiscoveryProvider` | [ManualAffiliateProvider.cs](../src/AffiliateFactory.Infrastructure/Providers/ManualAffiliateProvider.cs), [ProductDiscoveryProviders.cs](../src/AffiliateFactory.Infrastructure/Providers/ProductDiscoveryProviders.cs), [ProductHunterService.cs](../src/AffiliateFactory.Application/Services/ProductHunterService.cs) | Nhập tay ưu tiên (URL đơn/lô, Clipboard, CSV UTF-8 BOM, mẫu CSV), giữ trường thiếu là `null`, tái sử dụng chuẩn hóa `ProductKey`, đưa hàng loạt vào D03 theo transaction nguyên tử, và báo trung thực `CHƯA CẤP QUYỀN` cho API sàn chưa có khóa đối tác. |
 | `ISocialPublisher`, `ThreadsLogin`, `ThreadsClient`, `FacebookClient` | [MetaClients.cs](../src/AffiliateFactory.Infrastructure/Providers/MetaClients.cs) | Giữ nguyên chuẩn Threads API v1.0 và Meta Graph API v27.0; chỉ Page được quản lý, cấm profile cá nhân/Group. |
 | `PublishingService`, `DraftReviewService`, `AIContentService` | [PublishingService.cs](../src/AffiliateFactory.Application/Services/PublishingService.cs), [DraftReviewService.cs](../src/AffiliateFactory.Application/Services/DraftReviewService.cs), [AIContentService.cs](../src/AffiliateFactory.Application/Services/AIContentService.cs), [PromptTemplateLibrary.cs](../src/AffiliateFactory.Application/Prompts/PromptTemplateLibrary.cs) | Mẫu prompt có phiên bản (`content-studio/v1.0.0`), cách ly dữ liệu không tin cậy, kiểm định chống bịa đặt, gắn URL affiliate xác định (lược bỏ URL `Blocked` khi sao chép), duyệt SHA-256 tự hủy khi chỉnh sửa, tách rạch ròi `ApprovedDryOnly` với đăng thật, khóa chống trùng và `NeedsReconciliation` trong SQLite. |
 

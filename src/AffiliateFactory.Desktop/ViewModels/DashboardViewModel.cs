@@ -15,6 +15,7 @@ public sealed class DashboardViewModel : PageViewModelBase
     private readonly IAppRepository repository;
     private readonly ProductService productService;
     private readonly AffiliateLinkService affiliateLinkService;
+    private readonly ProductHunterService hunterService;
     private readonly AIContentService contentService;
     private readonly IntegrationStatusService integrationStatusService;
     private readonly IWorkerCoordinator workerCoordinator;
@@ -31,6 +32,7 @@ public sealed class DashboardViewModel : PageViewModelBase
     private string activeCampaignsCaption = "Chưa kích hoạt · Bộ lập lịch thuộc T05+";
     private string catalogProductsCountText = "0";
     private string catalogAffiliateCoverageText = "0 sản phẩm có link · 0 liên kết Affiliate";
+    private string hunterSummaryCaption = "Hunter: 0 ứng viên · 0 chờ duyệt · 0 trùng · 0 đã nhập";
     private string contentDraftsCountText = "0";
     private string contentDraftsBreakdownText = "0 chờ duyệt · 0 đã duyệt nội bộ";
     private string aiUsageTodayText = "0 / 20 lượt";
@@ -45,6 +47,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         IAppRepository repository,
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
+        ProductHunterService hunterService,
         AIContentService contentService,
         IntegrationStatusService integrationStatusService,
         AccountManagerService accountManagerService,
@@ -57,6 +60,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         this.repository = repository;
         this.productService = productService;
         this.affiliateLinkService = affiliateLinkService;
+        this.hunterService = hunterService;
         this.contentService = contentService;
         this.integrationStatusService = integrationStatusService;
         this.workerCoordinator = workerCoordinator;
@@ -80,6 +84,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         accountManagerService.AccountsChanged += (_, _) => _ = RefreshAsync();
         this.productService.CatalogChanged += (_, _) => _ = RefreshAsync();
         this.affiliateLinkService.LinksChanged += (_, _) => _ = RefreshAsync();
+        this.hunterService.CandidatesChanged += (_, _) => _ = RefreshAsync();
         this.contentService.DraftsChanged += (_, _) => _ = RefreshAsync();
         ApplyWorkerSnapshot(this.workerCoordinator.GetStatus());
     }
@@ -106,6 +111,7 @@ public sealed class DashboardViewModel : PageViewModelBase
     public string ActiveCampaignsCaption { get => activeCampaignsCaption; private set => SetProperty(ref activeCampaignsCaption, value); }
     public string CatalogProductsCountText { get => catalogProductsCountText; private set => SetProperty(ref catalogProductsCountText, value); }
     public string CatalogAffiliateCoverageText { get => catalogAffiliateCoverageText; private set => SetProperty(ref catalogAffiliateCoverageText, value); }
+    public string HunterSummaryCaption { get => hunterSummaryCaption; private set => SetProperty(ref hunterSummaryCaption, value); }
     public string ContentDraftsCountText { get => contentDraftsCountText; private set => SetProperty(ref contentDraftsCountText, value); }
     public string ContentDraftsBreakdownText { get => contentDraftsBreakdownText; private set => SetProperty(ref contentDraftsBreakdownText, value); }
     public string AiUsageTodayText { get => aiUsageTodayText; private set => SetProperty(ref aiUsageTodayText, value); }
@@ -134,6 +140,9 @@ public sealed class DashboardViewModel : PageViewModelBase
         var catalogMetrics = await productService.GetSummaryMetricsAsync(ct);
         CatalogProductsCountText = catalogMetrics.TotalActiveProducts.ToString();
         CatalogAffiliateCoverageText = $"{catalogMetrics.ProductsWithAffiliateLinks} SP có link · {catalogMetrics.TotalActiveAffiliateLinks} link Affiliate";
+
+        var hunterMetrics = await hunterService.GetSummaryMetricsAsync(ct);
+        HunterSummaryCaption = $"Hunter: {hunterMetrics.TotalActiveCandidates} ứng viên · {hunterMetrics.AwaitingReviewCount} chờ duyệt · {hunterMetrics.DuplicateCount} trùng · {hunterMetrics.ImportedCount} đã nhập";
 
         var contentMetrics = await contentService.GetSummaryMetricsAsync(ct);
         ContentDraftsCountText = contentMetrics.TotalActiveDrafts.ToString();

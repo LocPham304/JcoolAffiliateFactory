@@ -158,3 +158,23 @@ public enum WorkerJobState
     Stopped,
     Faulted
 }
+
+public enum CandidateStatus
+{
+    New,
+    NeedsMetadata,
+    ReadyForReview,
+    Duplicate,
+    Imported,
+    Rejected,
+    Archived
+}
+
+public enum DiscoverySourceKind
+{
+    ManualUrl,
+    Clipboard,
+    CsvFile,
+    AuthorizedFeed,
+    MarketplaceApi
+}

@@ -153,6 +153,47 @@ public sealed record AppSetting(
     string? Value,
     DateTimeOffset UpdatedUtc);
 
+public sealed record ProductCandidate(
+    string Id,
+    string? BatchId,
+    string Marketplace,
+    string OriginalUrl,
+    string CanonicalProductKey,
+    string? ProductTitle,
+    string? Description,
+    string? Category,
+    decimal? CurrentPriceVnd,
+    decimal? OriginalPriceVnd,
+    string? ShopName,
+    string? Specifications,
+    string? ImageReference,
+    string? AffiliateUrl,
+    decimal? CommissionRate,
+    decimal? EstimatedCommissionVnd,
+    string SourceProvider,
+    string? SourceReference,
+    MetadataStatus MetadataVerificationStatus,
+    DateTimeOffset DiscoveredAtUtc,
+    DateTimeOffset? LastVerifiedAtUtc,
+    CandidateStatus CandidateStatus,
+    string? DuplicateProductId,
+    string? DuplicateCandidateId,
+    string? ImportedProductId,
+    IReadOnlyList<string>? ValidationWarnings,
+    DateTimeOffset CreatedUtc,
+    DateTimeOffset UpdatedUtc);
+
+public sealed record DiscoveryBatch(
+    string Id,
+    string ProviderId,
+    DiscoverySourceKind SourceKind,
+    string? SourceReference,
+    int TotalRows,
+    int ValidRows,
+    int DuplicateRows,
+    int InvalidRows,
+    DateTimeOffset CreatedUtc);
+
 public sealed record DatabaseSummary(
     int Accounts,
     int Products,
@@ -164,4 +205,5 @@ public sealed record DatabaseSummary(
     int AiUsageRecords,
     int ActivityLogs,
     int AppSettings,
-    int AppliedMigrations);
+    int AppliedMigrations,
+    int ProductCandidates = 0);

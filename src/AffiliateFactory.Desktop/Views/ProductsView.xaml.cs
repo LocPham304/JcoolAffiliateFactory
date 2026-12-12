@@ -31,4 +31,32 @@ public partial class ProductsView : UserControl
         if (DataContext is ProductsViewModel vm && sender is Button { Tag: string path })
             vm.RemoveLocalImage(path);
     }
+
+    private async void OnImportCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProductsViewModel vm) return;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Chọn tệp CSV danh sách ứng viên sản phẩm (UTF-8 / UTF-8 BOM)",
+            Filter = "Tệp CSV (*.csv)|*.csv|Tất cả tệp (*.*)|*.*",
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() == true)
+            await vm.Hunter.PreviewCsvFileAsync(dialog.FileName);
+    }
+
+    private void OnDownloadCsvTemplateClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProductsViewModel vm) return;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Lưu tệp mẫu CSV Product Hunter (UTF-8 BOM)",
+            Filter = "Tệp CSV (*.csv)|*.csv",
+            FileName = "jcool-product-hunter-template.csv"
+        };
+
+        if (dialog.ShowDialog() == true)
+            vm.Hunter.SaveCsvTemplateToFile(dialog.FileName);
+    }
 }

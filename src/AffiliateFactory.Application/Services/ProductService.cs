@@ -49,6 +49,8 @@ public sealed class ProductService(
 {
     public event EventHandler? CatalogChanged;
 
+    public void NotifyCatalogChanged() => CatalogChanged?.Invoke(this, EventArgs.Empty);
+
     public async Task<Product> CreateProductAsync(ProductUpsertRequest request, CancellationToken ct = default)
     {
         var allowOther = string.Equals(request.ExplicitMarketplace, "Other", StringComparison.OrdinalIgnoreCase);

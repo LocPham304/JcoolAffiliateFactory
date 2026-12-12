@@ -37,6 +37,21 @@ public static class DependencyInjection
 
         services.AddSingleton<IAffiliateProvider, ManualAffiliateProvider>();
         services.AddSingleton<IOpportunitySource, LocalOpportunitySource>();
+        services.AddSingleton<IProductDiscoveryProvider, ManualUrlDiscoveryProvider>();
+        services.AddSingleton<IProductDiscoveryProvider, ClipboardDiscoveryProvider>();
+        services.AddSingleton<IProductDiscoveryProvider, CsvDiscoveryProvider>();
+        services.AddSingleton<IProductDiscoveryProvider>(_ => new UnavailableMarketplaceApiProvider(
+            "shopee-open-api",
+            "Shopee Open Platform API",
+            "Cần đăng ký ứng dụng đối tác Shopee Open Platform và khóa API chính thức. Cấm quét trang trái phép hoặc tái sử dụng cookie."));
+        services.AddSingleton<IProductDiscoveryProvider>(_ => new UnavailableMarketplaceApiProvider(
+            "tiktok-shop-api",
+            "TikTok Shop Partner API",
+            "Cần tài khoản TikTok Shop Partner được cấp quyền API sản phẩm. Không hỗ trợ vượt CAPTCHA hay tự động cào dữ liệu."));
+        services.AddSingleton<IProductDiscoveryProvider>(_ => new UnavailableMarketplaceApiProvider(
+            "lazada-open-api",
+            "Lazada Open Platform API",
+            "Cần khóa đối tác Lazada Open Platform API. Không sử dụng endpoint nội bộ không được phép."));
         services.AddSingleton<ThreadsClient>(sp => new ThreadsClient(sp.GetRequiredService<ICredentialStore>(), null, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FacebookClient>(sp => new FacebookClient(sp.GetRequiredService<ICredentialStore>()));
         services.AddSingleton<IThreadsAccountAdapter>(sp => sp.GetRequiredService<ThreadsClient>());
@@ -47,6 +62,7 @@ public static class DependencyInjection
         services.AddSingleton<AccountManagerService>();
         services.AddSingleton<ProductService>();
         services.AddSingleton<AffiliateLinkService>();
+        services.AddSingleton<ProductHunterService>();
         services.AddSingleton<PromptTemplateLibrary>();
         services.AddSingleton<AIContentService>();
         services.AddSingleton<PublishingService>();

@@ -335,8 +335,9 @@ public sealed class ContentStudioTests : IDisposable
         var initializer = new SqliteDatabaseInitializer(factory, TimeProvider.System);
         await initializer.InitializeAsync();
         var migrations = await initializer.GetAppliedMigrationsAsync();
-        Assert.Equal(3, migrations.Count);
+        Assert.Equal(4, migrations.Count);
         Assert.Contains("003_ContentStudioDrafts", migrations);
+        Assert.Contains("004_ProductDiscovery", migrations);
 
         var repo = new SqliteAppRepository(factory, new SensitiveDataRedactor());
         var legacyDraft = await repo.GetContentDraftByIdAsync("t05-d1");

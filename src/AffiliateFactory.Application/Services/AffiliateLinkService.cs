@@ -36,6 +36,8 @@ public sealed class AffiliateLinkService(
 
     public event EventHandler? LinksChanged;
 
+    public void NotifyLinksChanged() => LinksChanged?.Invoke(this, EventArgs.Empty);
+
     public AffiliateProviderCapabilities ProviderCapabilities => affiliateProvider.Capabilities;
 
     public CommissionBreakdown PreviewCommission(decimal? productPriceVnd, decimal? commissionPercent, decimal? providerReportedVnd) =>
