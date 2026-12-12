@@ -8,6 +8,11 @@
 !/prototypes/
 docs/*
 !docs/*.md
+!docs/T01-THREADS.html
+!docs/t01-outfits.png
+!docs/t01-hangers.png
+!docs/t01-mouse.png
+!docs/t01-bottle.png
 prototypes/**
 !prototypes/T00/
 !prototypes/T00.Tests/
@@ -15,6 +20,12 @@ prototypes/**
 !prototypes/T00/*.csproj
 !prototypes/T00.Tests/*.cs
 !prototypes/T00.Tests/*.csproj
+!prototypes/T01/
+!prototypes/T01.Tests/
+!prototypes/T01/*.cs
+!prototypes/T01/*.csproj
+!prototypes/T01.Tests/*.cs
+!prototypes/T01.Tests/*.csproj
 **/bin/
 **/obj/
 **/TestResults/

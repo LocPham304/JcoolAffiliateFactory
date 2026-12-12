@@ -4,13 +4,15 @@ using System.Text.Json;
 namespace T00;
 
 // Exclusive access covers the whole CLI operation, including retries and atomic replacement.
-internal sealed class Vault : IDisposable
+internal sealed class Vault(string directory) : ProtectedStore<LocalState>(directory);
+
+internal class ProtectedStore<T> : IDisposable where T : class, new()
 {
     private readonly string path;
     private readonly FileStream lease;
-    public LocalState State { get; }
+    public T State { get; }
 
-    public Vault(string directory)
+    public ProtectedStore(string directory)
     {
         Directory.CreateDirectory(directory);
         path = Path.Combine(directory, "state.dpapi");
@@ -23,7 +25,7 @@ internal sealed class Vault : IDisposable
                 return;
             }
             var clear = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
-            try { State = JsonSerializer.Deserialize<LocalState>(clear) ?? throw new JsonException(); }
+            try { State = JsonSerializer.Deserialize<T>(clear) ?? throw new JsonException(); }
             finally { CryptographicOperations.ZeroMemory(clear); }
         }
         catch { lease.Dispose(); throw; }

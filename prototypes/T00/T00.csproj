@@ -9,5 +9,7 @@
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
     <InternalsVisibleTo Include="T00.Tests" />
+    <InternalsVisibleTo Include="T01" />
+    <InternalsVisibleTo Include="T01.Tests" />
   </ItemGroup>
 </Project>

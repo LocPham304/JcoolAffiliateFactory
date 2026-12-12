@@ -146,6 +146,8 @@ internal sealed class GeminiProvider : IAIProvider, IDisposable
                     return result;
                 }
 
+                if (status is 400 or 403 && KeyRejected(bytes))
+                    throw new AiError("Gemini rejected the API key. Re-enter a valid Google AI Studio key locally.");
                 var retry = response.Headers.RetryAfter;
                 var wait = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
                 if (status is 429 or 403 or 402)
@@ -176,6 +178,22 @@ internal sealed class GeminiProvider : IAIProvider, IDisposable
                 throw new AiError($"Temporary failure. AI paused until {State.RetryAt:u}.");
             await Task.Delay(delay, clock, ct);
         }
+    }
+
+    // Only return a fixed diagnostic. Provider messages and metadata may reflect credentials.
+    private static bool KeyRejected(byte[] bytes)
+    {
+        try
+        {
+            var reply = JsonSerializer.Deserialize<JsonElement>(bytes);
+            return reply.ValueKind == JsonValueKind.Object && reply.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.Object && error.TryGetProperty("details", out var details)
+                && details.ValueKind == JsonValueKind.Array && details.EnumerateArray().Any(d =>
+                    d.ValueKind == JsonValueKind.Object && d.TryGetProperty("reason", out var reason)
+                    && reason.ValueKind == JsonValueKind.String
+                    && reason.GetString() is "API_KEY_INVALID" or "API_KEY_EXPIRED" or "API_KEY_REVOKED");
+        }
+        catch (JsonException) { return false; }
     }
 
     private static void Account(JsonElement root, Daily day, long reserved)

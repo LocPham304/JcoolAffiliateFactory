@@ -2,22 +2,25 @@
 
 | Mốc | Phạm vi | Trạng thái |
 |---|---|---|
-| T00 | Kiểm tra môi trường, nghiên cứu, prototype, tài liệu và bằng chứng Gemini | Đã thực hiện. Các phần chưa được cấp quyền có giới hạn trong [báo cáo](T00-REPORT.md). |
-| T01 | Project Bootstrap | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
-| T02 | Account & Session Manager | Đề xuất |
-| T03 | Muasam.pro Integration | Đề xuất, mặc định nhập tay khi chưa được cấp phép |
-| T04 trở đi | Kho sản phẩm, AI, kênh xã hội, duyệt, lịch, đối soát | Chưa lập kế hoạch triển khai chi tiết |
+| T00 | Kiểm tra môi trường, nghiên cứu, prototype Gemini Free Tier, tài liệu và kiểm thử (`bd3ec8b`) | Hoàn thành ([báo cáo T00](T00-REPORT.md)). |
+| T01 | Integration Prototype: giữ nguyên T00, hợp đồng tích hợp, khảo sát Muasam.pro, adapter Threads & Facebook Pages (Graph API v27.0), sản phẩm thật + media, dry run đầu-cuối, khả thi Opportunity Engine và kiểm thử | **Hoàn thành — Dừng tại T01 ([báo cáo T01](T01-REPORT.md)). Chờ phê duyệt T02.** |
+| T02 | Project Bootstrap & Core Local Foundation (WPF .NET 10 Lean MVP) | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
+| T03 | Account & Live Social Verification (OAuth thật cho Threads/Facebook Page khi đã có Meta App) | Đề xuất |
+| T04 | Affiliate & Product Catalog Workflow (nhập tay ưu tiên; chỉ mở rộng tự động khi có xác nhận từ nhà cung cấp) | Đề xuất |
+| T05 trở đi | Content & Approval Queue, Opportunity Hunter có kiểm duyệt, Scheduling cục bộ, Reconciliation & Diagnostics | Chưa lập kế hoạch triển khai chi tiết |
 
-## T01 đề xuất nếu được duyệt
+## Phạm vi T02 đề xuất (nếu được phê duyệt)
 
-- Khởi tạo solution C# .NET 10, khung WPF với WPF UI và CommunityToolkit.Mvvm, cấu hình cục bộ, DI và logging lọc dữ liệu nhạy cảm.
-- SQLite và EF Core với migration tối thiểu cho cấu hình không nhạy cảm. Kiểm tra mở, đóng, mở lại, hủy tác vụ, build và smoke test xUnit.
-- Giữ ranh giới IAIProvider. Chỉ đưa mã T00 vào sản phẩm sau khi review. Cập nhật danh sách tệp được Git cho phép khi tạo cây mã sản phẩm.
+- Khởi tạo solution sản phẩm C# .NET 10 và khung WPF cục bộ (WPF UI, `CommunityToolkit.Mvvm`, DI, Serilog lọc trường nhạy cảm).
+- Thiết lập SQLite + EF Core với migration tối thiểu cho dữ liệu không nhạy cảm: sản phẩm, metadata đã kiểm duyệt, bộ ảnh được phép, bản nháp, lịch sử duyệt và biên nhận chống trùng (`Attempts` / `NEEDS-RECONCILIATION`).
+- Đưa các hợp đồng đã kiểm chứng ở T00/T01 (`IAIProvider`, `IAffiliateProvider`, `ISocialPublisher`, `IOpportunitySource`, `ICredentialStore`) và lớp `ProtectedStore<T>` (DPAPI `CurrentUser`) vào dự án sản phẩm sau khi rà soát.
+- Xây dựng màn hình tối thiểu: Trạng thái tài khoản & quota Gemini, Nhập sản phẩm thủ công, Tạo & Duyệt bản nháp (kèm `CancellationToken`), và kiểm thử khói (smoke test) đóng/mở lại ứng dụng.
+- Cập nhật `.gitignore` cho cây mã nguồn sản phẩm (`src/`, `tests/`).
 
-Không gồm đăng bài, thu thập dữ liệu, tích hợp tài khoản thật hay tự động chuyển link. Không cần thanh toán để phê duyệt T01.
+Không bao gồm ở T02: tự động đăng bài hàng loạt, tự động hóa `vyto.muasam.pro` khi chưa có cấp phép, đa tài khoản, triển khai cloud hoặc tự rút tiền.
 
-## Việc còn mở từ nghiên cứu
+## Việc người vận hành cần chuẩn bị trước khi mở rộng sang kết nối thật
 
-- Thay khóa đã xuất hiện trong hội thoại. Kiểm tra xác thực mới, thu hồi khóa cũ sau khi xác minh.
-- Xác nhận với muasam.pro quyền phát tán, ghi nhận đơn người khác, điều kiện từng sàn, API, tự động hóa, dữ liệu và sub-ID.
-- Xác nhận loại Meta app, hồ sơ thử, Page được quản lý, redirect và luồng token phù hợp phần mềm desktop. Không nhúng app secret. Kiểm tra App Review và quyền xử lý dữ liệu trước khi thử.
+1. Tạo khóa Gemini thay thế trên [AI Studio](https://aistudio.google.com/api-keys), cập nhật bằng `T00.exe key` + `test` + `setup`, rồi thu hồi khóa cũ đã từng xuất hiện trong hội thoại.
+2. Xác nhận với `vyto.muasam.pro` quyền quảng bá công khai, điều kiện hưởng hoa hồng từ đơn của bên thứ ba (Shopee/TikTok Shop), khả năng API/tự động hóa và sub-ID.
+3. Tạo Meta Developer App, cấu hình Redirect HTTPS, mời tài khoản Threads Tester và/hoặc chuẩn bị Facebook Page thử có tác vụ `CREATE_CONTENT`, rồi chạy `T01.exe threads-auth` / `T01.exe facebook-page` để hoàn tất kiểm chứng kết nối thật.
