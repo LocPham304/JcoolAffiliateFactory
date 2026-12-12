@@ -1,0 +1,28 @@
+# Keep a small explicit source allowlist for this investigation.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/AGENTS.md
+!/docs/
+!/prototypes/
+docs/*
+!docs/*.md
+prototypes/**
+!prototypes/T00/
+!prototypes/T00.Tests/
+!prototypes/T00/*.cs
+!prototypes/T00/*.csproj
+!prototypes/T00.Tests/*.cs
+!prototypes/T00.Tests/*.csproj
+**/bin/
+**/obj/
+**/TestResults/
+**/.env*
+**/*.[dD][pP][aA][pP][iI]
+**/*.log
+**/*.local.*
+**/secrets.*
+**/User Data/
+**/profiles/
+**/playwright-report/
