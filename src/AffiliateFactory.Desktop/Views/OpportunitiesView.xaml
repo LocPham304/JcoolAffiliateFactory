@@ -1,0 +1,99 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.OpportunitiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PagePadding}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" Padding="12">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="OPPORTUNITY ENGINE · NGUỒN HỢP LỆ" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource ErrorBadgeStyle}" Margin="10,0,0,0">
+                        <TextBlock Text="XÃ HỘI: REQUIRES PERMISSION" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource ErrorBrush}" />
+                    </Border>
+                </StackPanel>
+                <Button Content="Quét nguồn được cấp phép (T05+)" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right"
+                        Command="{Binding ScanOpportunityPlaceholderCommand}"
+                        ToolTip="Tìm kiếm Threads công khai và đọc bình luận Page cần App Review / Advanced Access" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.1*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Opportunity List -->
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                <Grid>
+                    <DataGrid ItemsSource="{Binding Opportunities}" SelectedItem="{Binding SelectedOpportunity}"
+                              Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Nguồn" Binding="{Binding SourceType}" Width="115" />
+                            <DataGridTextColumn Header="Tóm tắt nhu cầu" Binding="{Binding PromptSummary}" Width="*" />
+                            <DataGridTextColumn Header="Ý định" Binding="{Binding Intent}" Width="85" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="360"
+                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                        <Path Data="{StaticResource IconOpportunities}" Stroke="{StaticResource MutedTextBrush}"
+                              StrokeThickness="1.5" Width="28" Height="28" Stretch="Uniform" Margin="0,0,0,10" />
+                        <TextBlock Text="Chưa có cơ hội mua sắm nào" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="Không thu thập dữ liệu trái phép, không vượt CAPTCHA và không bình luận hàng loạt. Mọi phản hồi cộng đồng đều cần người vận hành duyệt từng câu."
+                                   Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Context & Reply Preview -->
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Bottom" Content="Duyệt bản nháp phản hồi" Style="{StaticResource PrimaryButtonStyle}"
+                            HorizontalAlignment="Right" Margin="0,12,0,0"
+                            Command="{Binding ApproveReplyPlaceholderCommand}"
+                            ToolTip="Chưa có phản hồi chờ duyệt" />
+                    <TextBlock DockPanel.Dock="Top" Text="NGỮ CẢNH &amp; XEM TRƯỚC PHẢN HỒI" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,10" />
+
+                    <StackPanel Visibility="{Binding HasSelectedOpportunity, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Tóm tắt ngữ cảnh" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding SelectedOpportunity.PromptSummary}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Bản nháp phản hồi gắn kèm" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding SelectedReplyDrafts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ReplyText}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding DisclosureText}" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <TextBlock Text="Chọn một cơ hội ở danh sách bên trái để xem ngữ cảnh đã loại bỏ dữ liệu cá nhân và bản nháp trả lời chờ duyệt."
+                               Style="{StaticResource MutedCaptionStyle}"
+                               VerticalAlignment="Center" TextAlignment="Center"
+                               Visibility="{Binding HasSelectedOpportunity, Converter={StaticResource InverseBoolToVis}}" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

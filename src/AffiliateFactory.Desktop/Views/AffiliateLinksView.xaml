@@ -1,0 +1,70 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.AffiliateLinksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PagePadding}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Manual Link Input Bar -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <TextBlock Text="NHẬP LIÊN KẾT AFFILIATE THỦ CÔNG" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource WarningBadgeStyle}" HorizontalAlignment="Right">
+                        <TextBlock Text="MUASAM.PRO · MANUAL ONLY / BLOCKED" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                    </Border>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding UrlInput, UpdateSourceTrigger=PropertyChanged}"
+                             Tag="Dán URL sản phẩm hoặc URL đã chuyển đổi (HTTPS)..." IsEnabled="False" />
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="False" />
+                    <Button Grid.Column="4" Content="Lưu liên kết (T04)" Style="{StaticResource PrimaryButtonStyle}"
+                            Command="{Binding SaveManualLinkPlaceholderCommand}"
+                            ToolTip="Luồng lưu liên kết affiliate thủ công thuộc T04; không tự động chuyển link khi chưa có cấp phép" />
+                </Grid>
+                <TextBlock Text="Chưa xác nhận quyền quảng bá công khai và hoa hồng từ đơn hàng bên thứ ba trên vyto.muasam.pro. Không sử dụng tự động hóa trình duyệt trái phép."
+                           Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+            </StackPanel>
+        </Border>
+
+        <!-- Affiliate Links Table -->
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Links}"
+                  Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nhà cung cấp" Binding="{Binding ProviderName}" Width="140" />
+                <DataGridTextColumn Header="URL gốc" Binding="{Binding OriginalUrl}" Width="*" />
+                <DataGridTextColumn Header="URL đã chuyển" Binding="{Binding ConvertedUrl}" Width="*" />
+                <DataGridTextColumn Header="Hoa hồng %" Binding="{Binding CommissionPercent}" Width="95" />
+                <DataGridTextColumn Header="Ước tính VND" Binding="{Binding EstimatedCommissionVnd}" Width="115" />
+                <DataGridTextColumn Header="Trạng thái quyền" Binding="{Binding EligibilityStatus}" Width="125" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Empty State -->
+        <Border Grid.Row="1" Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
+                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <StackPanel HorizontalAlignment="Center" MaxWidth="480">
+                <Path Data="{StaticResource IconAffiliate}" Stroke="{StaticResource MutedTextBrush}"
+                      StrokeThickness="1.5" Width="30" Height="30" Stretch="Uniform" Margin="0,0,0,10" />
+                <TextBlock Text="Chưa có liên kết tiếp thị nào được lưu" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="Dữ liệu liên kết affiliate (URL gốc, URL chuyển đổi, % và ước tính VND tách biệt doanh thu thật) sẽ hiển thị tại đây sau khi nhập tay."
+                           Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

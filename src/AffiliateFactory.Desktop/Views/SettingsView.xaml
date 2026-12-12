@@ -1,0 +1,148 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="{StaticResource PagePadding}">
+        <TabControl>
+            <!-- Tab 1: AI Provider Configuration Layout -->
+            <TabItem Header="Nhà cung cấp AI">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="CẤU HÌNH GEMINI MẶC ĐỊNH" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,12" />
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Nhà cung cấp mặc định" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding AiProviderName}" FontWeight="SemiBold" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Model ưu tiên ban đầu" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding PreferredModel}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource PrimaryAccentBrush}" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Giới hạn thử nghiệm nội bộ" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding QuotaSummary}" TextWrapping="Wrap" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Trạng thái khóa cục bộ" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding KeyStatus}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" />
+                                </Grid>
+
+                                <Border Style="{StaticResource ElevatedCardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Khóa Google AI Studio (mã hóa DPAPI CurrentUser · mở ở T04)" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="10" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <PasswordBox Grid.Column="0" IsEnabled="False" ToolTip="Quy trình nhập/thay thế khóa Gemini trên UI thuộc T04" />
+                                            <Button Grid.Column="2" Content="Lưu khóa an toàn (T04)" Style="{StaticResource PrimaryButtonStyle}"
+                                                    Command="{Binding SaveKeyPlaceholderCommand}"
+                                                    ToolTip="Quy trình quản lý khóa Gemini thuộc giai đoạn T04" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 2: System Preferences Layout -->
+            <TabItem Header="Tùy chọn hệ thống">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="CHÍNH SÁCH AN TOÀN &amp; GIAO DIỆN" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,12" />
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="Không gọi API ngoài khi mở ứng dụng" FontWeight="Medium" />
+                                        <TextBlock Text="Mọi kết nối tới Gemini hoặc Meta chỉ thực hiện khi người vận hành yêu cầu." Style="{StaticResource MutedCaptionStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding NoStartupNetworkCalls}" IsEnabled="False" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="Bắt buộc duyệt thủ công trước khi đăng hoặc trả lời" FontWeight="Medium" />
+                                        <TextBlock Text="Ngăn gửi bài trùng lặp và giữ nguyên tắc công khai quan hệ tiếp thị liên kết." Style="{StaticResource MutedCaptionStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding ManualReviewRequired}" IsEnabled="False" />
+                                </Grid>
+
+                                <CheckBox Content="Bật lọc dữ liệu nhạy cảm trên Serilog và bảng ActivityLogs (bắt buộc)"
+                                          IsChecked="{Binding LogRedactionEnabled}" IsEnabled="False" Margin="0,4,0,14" />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Xem mẫu hộp thoại (Dialog)" Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding PreviewDialogCommand}" Margin="0,0,8,0" />
+                                    <Button Content="Xem mẫu thông báo (Toast)" Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding PreviewToastCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 3: Storage & Diagnostics -->
+            <TabItem Header="Lưu trữ &amp; Cơ sở dữ liệu">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="VỊ TRÍ LƯU TRỮ CỤC BỘ (NGOÀI GIT)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,8" />
+                                <TextBlock Text="{Binding StorageSummary}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="MIGRATION ĐÃ ÁP DỤNG" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding MigrationsSummary}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12.5" Foreground="{StaticResource SuccessBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <TextBlock Text="THỐNG KÊ 10 BẢNG SQLITE" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding TableCountsSummary}" Style="{StaticResource MutedCaptionStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

@@ -1,0 +1,187 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+        <conv:StatusSeverityBrushConverter x:Key="SeverityFg" />
+        <conv:StatusSeverityBrushConverter x:Key="SeverityBg" IsBackground="True" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{StaticResource PagePadding}">
+        <StackPanel>
+            <!-- Loading / Error States -->
+            <Border Style="{StaticResource LoadingStateBorderStyle}" Margin="0,0,0,12"
+                    Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Đang tải dữ liệu cục bộ từ SQLite..." FontSize="12.5" />
+            </Border>
+            <Border Style="{StaticResource ErrorStateBorderStyle}" Margin="0,0,0,12"
+                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#FCA5A5" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- 4 Compact KPI Cards -->
+            <UniformGrid Columns="4" Margin="0,0,0,14">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="HOA HỒNG HÔM NAY" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock Text="{Binding TodayCommissionText}" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{StaticResource WarningBrush}" Margin="0,8,0,4" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding TodayCommissionCaption}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="LƯỢT NHẤP (CLICKS)" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock Text="{Binding ClickCountText}" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{StaticResource WarningBrush}" Margin="0,8,0,4" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding ClickCountCaption}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="BÀI ĐÃ ĐĂNG" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock Text="{Binding PublishedPostsText}" FontSize="22" FontWeight="Bold"
+                                   Foreground="{StaticResource PrimaryTextBrush}" Margin="0,6,0,4" />
+                        <TextBlock Text="{Binding PublishedPostsCaption}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="CHIẾN DỊCH HOẠT ĐỘNG" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock Text="{Binding ActiveCampaignsText}" FontSize="22" FontWeight="Bold"
+                                   Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,6,0,4" />
+                        <TextBlock Text="{Binding ActiveCampaignsCaption}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Campaign Control & Worker Status Row -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.25*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Campaign Control Area (safely disabled) -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="ĐIỀU KHIỂN CHIẾN DỊCH" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource NeutralBadgeStyle}" HorizontalAlignment="Right">
+                                <TextBlock Text="CHỜ BỘ LẬP LỊCH (T05+)" FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" />
+                            </Border>
+                        </Grid>
+                        <WrapPanel Margin="0,0,0,10">
+                            <Button Content="Bắt đầu" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding StartCampaignCommand}"
+                                    Margin="0,0,8,6" ToolTip="Chưa khả dụng: bộ lập lịch chiến dịch thuộc giai đoạn sau" />
+                            <Button Content="Tạm dừng" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding PauseCampaignCommand}"
+                                    Margin="0,0,8,6" ToolTip="Chưa khả dụng: bộ lập lịch chiến dịch thuộc giai đoạn sau" />
+                            <Button Content="Tiếp tục" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResumeCampaignCommand}"
+                                    Margin="0,0,8,6" ToolTip="Chưa khả dụng: bộ lập lịch chiến dịch thuộc giai đoạn sau" />
+                            <Button Content="Dừng" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding StopCampaignCommand}"
+                                    Margin="0,0,0,6" ToolTip="Chưa khả dụng: bộ lập lịch chiến dịch thuộc giai đoạn sau" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding CampaignNote}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Worker Status Area -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="TRẠNG THÁI WORKER NỀN" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource SuccessBadgeStyle}" HorizontalAlignment="Right">
+                                <TextBlock Text="{Binding WorkerStatusLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}" />
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding WorkerStatusDetail}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <WrapPanel>
+                            <Button Content="Kiểm tra Worker cục bộ" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding RunWorkerCheckCommand}" Margin="0,0,8,6"
+                                    ToolTip="Chạy tác vụ tự kiểm tra cục bộ (không gọi mạng ngoài)" />
+                            <Button Content="Dừng Worker" Style="{StaticResource DestructiveButtonStyle}"
+                                    Command="{Binding StopWorkerCommand}" Margin="0,0,8,6"
+                                    ToolTip="Hủy tác vụ nền đang chạy bằng CancellationToken" />
+                            <Button Content="Ghi dấu SQLite" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding RecordSmokeCheckCommand}" Margin="0,0,0,6"
+                                    ToolTip="Ghi bản ghi kiểm tra cục bộ vào SQLite để xác minh bền vững" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Integration Status & Recent Activity Row -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.25*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Integration Status -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="TRẠNG THÁI TÍCH HỢP THỰC TẾ" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,10" />
+                        <ItemsControl ItemsSource="{Binding IntegrationStatuses}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding Component}" FontSize="12.5" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Mode}" FontSize="11.5" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,2" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Summary}" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1" VerticalAlignment="Top" CornerRadius="4" Padding="8,3"
+                                                    Background="{Binding StatusLabel, Converter={StaticResource SeverityBg}}">
+                                                <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{Binding StatusLabel, Converter={StaticResource SeverityFg}}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Recent Activity -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="HOẠT ĐỘNG GẦN ĐÂY (SQLITE)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,10" />
+                        <ItemsControl ItemsSource="{Binding RecentActivities}"
+                                      Visibility="{Binding HasRecentActivities, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,8" Padding="10,8">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,3">
+                                                <TextBlock Text="{Binding EventId}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryAccentBrush}" />
+                                                <TextBlock Text="{Binding CreatedUtc, StringFormat=HH:mm:ss UTC}" FontSize="11"
+                                                           Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Chưa có bản ghi hoạt động nào."
+                                   Style="{StaticResource MutedCaptionStyle}"
+                                   Visibility="{Binding HasRecentActivities, Converter={StaticResource InverseBoolToVis}}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

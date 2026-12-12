@@ -1,0 +1,73 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.ActivityLogsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PagePadding}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Working Local Log Filters -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="145" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="165" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Grid.Column="0" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                         Tag="Lọc theo EventId, danh mục hoặc nội dung nhật ký..." />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Levels}" SelectedItem="{Binding SelectedLevel}" />
+                <ComboBox Grid.Column="4" ItemsSource="{Binding DateFilters}" SelectedItem="{Binding SelectedDateFilter}" />
+                <Button Grid.Column="6" Content="Tải lại" Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding ReloadLogsCommand}" ToolTip="Đọc lại danh sách nhật ký cục bộ từ SQLite" />
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="1" Text="{Binding CountLabel}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" Margin="2,0,0,8" />
+
+        <!-- Real Persisted Sanitized ActivityLogs Table -->
+        <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredLogs}"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Thời gian (UTC)" Binding="{Binding CreatedUtc, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="140" />
+                <DataGridTextColumn Header="Mức" Binding="{Binding Level}" Width="92" />
+                <DataGridTextColumn Header="EventId" Binding="{Binding EventId}" Width="115" />
+                <DataGridTextColumn Header="Danh mục" Binding="{Binding Category}" Width="86" />
+                <DataGridTextColumn Header="Thông điệp (đã lọc bí mật)" Binding="{Binding Message}" Width="*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="ToolTip" Value="{Binding Message}" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Empty Filtered State -->
+        <Border Grid.Row="2" Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
+                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <StackPanel HorizontalAlignment="Center" MaxWidth="420">
+                <Path Data="{StaticResource IconLogs}" Stroke="{StaticResource MutedTextBrush}"
+                      StrokeThickness="1.5" Width="28" Height="28" Stretch="Uniform" Margin="0,0,0,10" />
+                <TextBlock Text="Không có bản ghi nhật ký phù hợp bộ lọc" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="Thử xóa từ khóa tìm kiếm hoặc chọn lại mức lọc 'Tất cả mức'."
+                           Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

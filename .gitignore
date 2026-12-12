@@ -21,9 +21,12 @@ docs/*
 !docs/t01-bottle.png
 !docs/t02-desktop-smoke.png
 
-# UI design placeholders
+# UI design documentation & sanitized QA screenshots
 design_UI/*
 !design_UI/*.md
+!design_UI/screenshots/
+design_UI/screenshots/*
+!design_UI/screenshots/*.png
 
 # Production source & test allowlist
 src/**

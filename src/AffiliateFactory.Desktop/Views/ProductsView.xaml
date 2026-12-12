@@ -1,0 +1,59 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.ProductsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PagePadding}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Search & Filter Bar -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Grid.Column="0" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                         Tag="Tìm theo tên sản phẩm, mã khóa hoặc URL..." />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Marketplaces}" SelectedItem="{Binding SelectedMarketplace}" />
+                <Button Grid.Column="4" Content="Thêm sản phẩm (T04)" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding AddProductPlaceholderCommand}"
+                        ToolTip="Biểu mẫu thêm sản phẩm thủ công sẽ mở ở giai đoạn T04" />
+            </Grid>
+        </Border>
+
+        <!-- Product Table -->
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Products}"
+                  Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Sàn" Binding="{Binding Marketplace}" Width="110" />
+                <DataGridTextColumn Header="Mã sản phẩm" Binding="{Binding ProductKey}" Width="210" />
+                <DataGridTextColumn Header="Tiêu đề đã rà soát" Binding="{Binding Title}" Width="*" />
+                <DataGridTextColumn Header="Trạng thái" Binding="{Binding MetadataStatus}" Width="130" />
+                <DataGridTextColumn Header="Cập nhật (UTC)" Binding="{Binding UpdatedUtc, StringFormat=yyyy-MM-dd HH:mm}" Width="140" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Empty State -->
+        <Border Grid.Row="1" Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
+                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <StackPanel HorizontalAlignment="Center" MaxWidth="460">
+                <Path Data="{StaticResource IconProducts}" Stroke="{StaticResource MutedTextBrush}"
+                      StrokeThickness="1.5" Width="30" Height="30" Stretch="Uniform" Margin="0,0,0,10" />
+                <TextBlock Text="Chưa có sản phẩm nào trong kho cục bộ" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="Danh sách sản phẩm lưu trên bảng Products (SQLite). Luồng nhập tay sản phẩm thật từ Shopee, TikTok Shop và Lazada sẽ được kích hoạt ở giai đoạn T04."
+                           Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

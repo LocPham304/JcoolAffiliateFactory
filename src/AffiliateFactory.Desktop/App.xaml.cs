@@ -35,13 +35,36 @@ public partial class App : System.Windows.Application
                 services.AddAffiliateFactoryInfrastructure(paths);
                 services.AddAffiliateFactoryWorker();
 
-                services.AddSingleton<OverviewViewModel>();
-                services.AddSingleton<DiagnosticsViewModel>();
+                services.AddSingleton<ShellFeedbackHub>();
+                services.AddSingleton<IShellFeedbackService>(sp => sp.GetRequiredService<ShellFeedbackHub>());
+
+                // Register all 10 screen ViewModels lazily via factory resolution
+                services.AddTransient<DashboardViewModel>();
+                services.AddTransient<AccountsViewModel>();
+                services.AddTransient<ProductsViewModel>();
+                services.AddTransient<AffiliateLinksViewModel>();
+                services.AddTransient<CampaignsViewModel>();
+                services.AddTransient<ContentViewModel>();
+                services.AddTransient<OpportunitiesViewModel>();
+                services.AddTransient<RevenueViewModel>();
+                services.AddTransient<ActivityLogsViewModel>();
+                services.AddTransient<SettingsViewModel>();
+
                 services.AddSingleton<INavigationService>(sp => new NavigationService(
-                [
-                    new KeyValuePair<NavigationSection, ObservableObject>(NavigationSection.Overview, sp.GetRequiredService<OverviewViewModel>()),
-                    new KeyValuePair<NavigationSection, ObservableObject>(NavigationSection.Diagnostics, sp.GetRequiredService<DiagnosticsViewModel>())
-                ]));
+                    new Dictionary<NavigationSection, Func<ObservableObject>>
+                    {
+                        [NavigationSection.Dashboard] = () => sp.GetRequiredService<DashboardViewModel>(),
+                        [NavigationSection.Accounts] = () => sp.GetRequiredService<AccountsViewModel>(),
+                        [NavigationSection.Products] = () => sp.GetRequiredService<ProductsViewModel>(),
+                        [NavigationSection.AffiliateLinks] = () => sp.GetRequiredService<AffiliateLinksViewModel>(),
+                        [NavigationSection.Campaigns] = () => sp.GetRequiredService<CampaignsViewModel>(),
+                        [NavigationSection.Content] = () => sp.GetRequiredService<ContentViewModel>(),
+                        [NavigationSection.Opportunities] = () => sp.GetRequiredService<OpportunitiesViewModel>(),
+                        [NavigationSection.Revenue] = () => sp.GetRequiredService<RevenueViewModel>(),
+                        [NavigationSection.ActivityLogs] = () => sp.GetRequiredService<ActivityLogsViewModel>(),
+                        [NavigationSection.Settings] = () => sp.GetRequiredService<SettingsViewModel>()
+                    }));
+
                 services.AddSingleton<MainWindowViewModel>();
                 services.AddSingleton<MainWindow>();
             })

@@ -1,0 +1,196 @@
+using System.Collections.ObjectModel;
+using AffiliateFactory.Application.Services;
+using AffiliateFactory.Core.Contracts;
+using AffiliateFactory.Core.Entities;
+using AffiliateFactory.Core.Enums;
+using AffiliateFactory.Desktop.Mvvm;
+using AffiliateFactory.Desktop.Navigation;
+using Microsoft.Extensions.Logging;
+
+namespace AffiliateFactory.Desktop.ViewModels;
+
+public sealed class DashboardViewModel : PageViewModelBase
+{
+    private readonly AppBootstrapService bootstrapService;
+    private readonly IAppRepository repository;
+    private readonly IntegrationStatusService integrationStatusService;
+    private readonly IWorkerCoordinator workerCoordinator;
+    private readonly IShellFeedbackService feedback;
+    private readonly ILogger<DashboardViewModel> logger;
+
+    private string todayCommissionText = "Chưa khả dụng";
+    private string todayCommissionCaption = "Chưa có nguồn đối soát hoa hồng được cấp phép";
+    private string clickCountText = "Chưa khả dụng";
+    private string clickCountCaption = "Muasam.pro chưa có API đồng bộ lượt nhấp";
+    private string publishedPostsText = "0";
+    private string publishedPostsCaption = "Chưa có bài đăng thật (0 bản ghi dry run)";
+    private string activeCampaignsText = "0";
+    private string activeCampaignsCaption = "Chưa kích hoạt · Bộ lập lịch thuộc T05+";
+    private string workerStatusLabel = "Idle";
+    private string workerStatusDetail = "Không tự động chạy khi mở ứng dụng · Đã hoàn tất 0 tác vụ cục bộ";
+    private string campaignNote = "Các nút điều khiển chiến dịch bị khóa an toàn cho đến khi bộ lập lịch và kết nối mạng xã hội được cấp phép hoàn tất.";
+    private bool isWorkerRunning;
+
+    public DashboardViewModel(
+        AppBootstrapService bootstrapService,
+        IAppRepository repository,
+        IntegrationStatusService integrationStatusService,
+        IWorkerCoordinator workerCoordinator,
+        IShellFeedbackService feedback,
+        ILogger<DashboardViewModel> logger)
+        : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Dashboard))
+    {
+        this.bootstrapService = bootstrapService;
+        this.repository = repository;
+        this.integrationStatusService = integrationStatusService;
+        this.workerCoordinator = workerCoordinator;
+        this.feedback = feedback;
+        this.logger = logger;
+
+        IntegrationStatuses = [];
+        RecentActivities = [];
+
+        // Campaign controls remain strictly disabled until campaign engine exists (T03 §5)
+        StartCampaignCommand = new RelayCommand(() => { }, () => false);
+        PauseCampaignCommand = new RelayCommand(() => { }, () => false);
+        ResumeCampaignCommand = new RelayCommand(() => { }, () => false);
+        StopCampaignCommand = new RelayCommand(() => { }, () => false);
+
+        RecordSmokeCheckCommand = new AsyncRelayCommand(RecordSmokeCheckAsync, onError: HandleActionError);
+        RunWorkerCheckCommand = new AsyncRelayCommand(RunWorkerCheckAsync, () => !IsWorkerRunning, HandleActionError);
+        StopWorkerCommand = new AsyncRelayCommand(StopWorkerAsync, () => IsWorkerRunning, HandleActionError);
+
+        this.workerCoordinator.StatusChanged += OnWorkerStatusChanged;
+        ApplyWorkerSnapshot(this.workerCoordinator.GetStatus());
+    }
+
+    public ObservableCollection<IntegrationStatusItem> IntegrationStatuses { get; }
+    public ObservableCollection<ActivityLogEntry> RecentActivities { get; }
+
+    public RelayCommand StartCampaignCommand { get; }
+    public RelayCommand PauseCampaignCommand { get; }
+    public RelayCommand ResumeCampaignCommand { get; }
+    public RelayCommand StopCampaignCommand { get; }
+
+    public AsyncRelayCommand RecordSmokeCheckCommand { get; }
+    public AsyncRelayCommand RunWorkerCheckCommand { get; }
+    public AsyncRelayCommand StopWorkerCommand { get; }
+
+    public string TodayCommissionText { get => todayCommissionText; private set => SetProperty(ref todayCommissionText, value); }
+    public string TodayCommissionCaption { get => todayCommissionCaption; private set => SetProperty(ref todayCommissionCaption, value); }
+    public string ClickCountText { get => clickCountText; private set => SetProperty(ref clickCountText, value); }
+    public string ClickCountCaption { get => clickCountCaption; private set => SetProperty(ref clickCountCaption, value); }
+    public string PublishedPostsText { get => publishedPostsText; private set => SetProperty(ref publishedPostsText, value); }
+    public string PublishedPostsCaption { get => publishedPostsCaption; private set => SetProperty(ref publishedPostsCaption, value); }
+    public string ActiveCampaignsText { get => activeCampaignsText; private set => SetProperty(ref activeCampaignsText, value); }
+    public string ActiveCampaignsCaption { get => activeCampaignsCaption; private set => SetProperty(ref activeCampaignsCaption, value); }
+    public string WorkerStatusLabel { get => workerStatusLabel; private set => SetProperty(ref workerStatusLabel, value); }
+    public string WorkerStatusDetail { get => workerStatusDetail; private set => SetProperty(ref workerStatusDetail, value); }
+    public string CampaignNote { get => campaignNote; private set => SetProperty(ref campaignNote, value); }
+
+    public bool IsWorkerRunning
+    {
+        get => isWorkerRunning;
+        private set
+        {
+            if (SetProperty(ref isWorkerRunning, value))
+            {
+                RunWorkerCheckCommand.NotifyCanExecuteChanged();
+                StopWorkerCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasRecentActivities => RecentActivities.Count > 0;
+
+    protected override async Task LoadCoreAsync(CancellationToken ct)
+    {
+        var receipts = await repository.GetPublishingReceiptsAsync(ct);
+        var livePublished = receipts.Count(r => !r.IsDryRun && r.Status == PublishingStatus.Published);
+        var dryRuns = receipts.Count(r => r.IsDryRun);
+
+        TodayCommissionText = "Chưa khả dụng";
+        TodayCommissionCaption = "Chưa xác nhận quyền hoa hồng bên thứ ba (vyto.muasam.pro)";
+        ClickCountText = "Chưa khả dụng";
+        ClickCountCaption = "Chưa có API đồng bộ lượt nhấp hợp lệ";
+        PublishedPostsText = livePublished.ToString();
+        PublishedPostsCaption = livePublished == 0
+            ? $"Chưa đăng thật · {dryRuns} bản ghi dry run cục bộ"
+            : $"{livePublished} bài đã xác nhận · {dryRuns} dry run";
+        ActiveCampaignsText = "0";
+        ActiveCampaignsCaption = "Chưa kích hoạt · Bộ lập lịch chiến dịch thuộc T05+";
+
+        IntegrationStatuses.Clear();
+        foreach (var item in integrationStatusService.GetCurrentStatuses())
+            IntegrationStatuses.Add(item);
+
+        var logs = await repository.GetRecentActivityLogsAsync(8, ct);
+        RecentActivities.Clear();
+        foreach (var log in logs)
+            RecentActivities.Add(log);
+        OnPropertyChanged(nameof(HasRecentActivities));
+    }
+
+    private async Task RecordSmokeCheckAsync()
+    {
+        var snapshot = await bootstrapService.RecordSmokeCheckAsync();
+        await RefreshAsync();
+        feedback.ShowToast(
+            "Đã lưu SQLite cục bộ",
+            $"Ghi dấu kiểm tra thành công (tổng {snapshot.Summary.ActivityLogs} bản ghi nhật ký, không gọi mạng).",
+            "Success");
+    }
+
+    private async Task RunWorkerCheckAsync()
+    {
+        var corr = await workerCoordinator.RunJobAsync("KiemTraWorkerCucBo", async ct =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(750), ct);
+        });
+        feedback.ShowToast("Worker nền hoạt động ổn định", $"Hoàn tất tác vụ kiểm tra cục bộ (Corr: {corr}).", "Success");
+    }
+
+    private async Task StopWorkerAsync()
+    {
+        await workerCoordinator.StopCurrentJobAsync();
+        feedback.ShowToast("Đã dừng Worker nền", "Tác vụ nền hiện tại đã được hủy an toàn qua CancellationToken.", "Warning");
+    }
+
+    private void OnWorkerStatusChanged(object? sender, WorkerStatusSnapshot snapshot)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(() => ApplyWorkerSnapshot(snapshot));
+        else
+            ApplyWorkerSnapshot(snapshot);
+    }
+
+    private void ApplyWorkerSnapshot(WorkerStatusSnapshot snapshot)
+    {
+        IsWorkerRunning = snapshot.State == WorkerJobState.Running;
+        WorkerStatusLabel = snapshot.State switch
+        {
+            WorkerJobState.Idle => "Idle",
+            WorkerJobState.Running => "Đang chạy",
+            WorkerJobState.Stopping => "Đang dừng",
+            WorkerJobState.Stopped => "Đã dừng",
+            WorkerJobState.Faulted => "Lỗi cô lập",
+            _ => snapshot.State.ToString()
+        };
+        WorkerStatusDetail = snapshot.State switch
+        {
+            WorkerJobState.Idle => $"Không tự động chạy khi mở · Đã hoàn tất {snapshot.CompletedJobsCount} tác vụ cục bộ",
+            WorkerJobState.Running => $"Tác vụ: {snapshot.CurrentJobName} · Corr: {snapshot.LastCorrelationId}",
+            WorkerJobState.Stopping => "Đang chờ CancellationToken dừng an toàn...",
+            WorkerJobState.Stopped => "Tác vụ đã dừng an toàn theo yêu cầu",
+            WorkerJobState.Faulted => $"Lỗi cô lập: {snapshot.LastErrorMessage}",
+            _ => ""
+        };
+    }
+
+    private void HandleActionError(Exception ex)
+    {
+        logger.LogError(ex, "[Event:DASHBOARD_ACTION_ERROR] Lỗi thao tác trên màn hình Tổng quan.");
+        feedback.ShowToast("Thao tác không thành công", "Phát sinh lỗi cục bộ. Chi tiết đã được lọc bí mật và ghi log.", "Error");
+    }
+}
