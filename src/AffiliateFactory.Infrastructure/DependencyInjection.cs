@@ -26,6 +26,7 @@ public static class DependencyInjection
 
         services.AddSingleton<ICredentialStore>(_ => new DpapiCredentialStore(resolved.CredentialDirectory));
         services.AddSingleton<IAiStateStore>(_ => new DpapiAiStateStore(resolved.AiStateDirectory));
+        services.AddSingleton<IProductImageStorage>(_ => new LocalProductImageStorage(resolved.ProductMediaDirectory));
 
         services.AddSingleton<IAIProvider>(sp => new GeminiProvider(
             sp.GetRequiredService<ICredentialStore>(),
@@ -43,6 +44,8 @@ public static class DependencyInjection
         services.AddSingleton<ISocialPublisher>(sp => sp.GetRequiredService<FacebookClient>());
 
         services.AddSingleton<AccountManagerService>();
+        services.AddSingleton<ProductService>();
+        services.AddSingleton<AffiliateLinkService>();
         services.AddSingleton<PublishingService>();
         services.AddSingleton<DraftReviewService>();
         services.AddSingleton<IntegrationStatusService>();

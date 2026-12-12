@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using AffiliateFactory.Core.Contracts;
 using AffiliateFactory.Core.Entities;
 using AffiliateFactory.Core.Enums;
@@ -69,8 +70,14 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         await using var conn = await OpenAsync(ct);
         await conn.ExecuteAsync(new CommandDefinition(
             """
-            INSERT INTO Products (Id, ProductKey, Marketplace, SourceUrl, Title, Category, ImageUrl, MetadataStatus, Notes, CreatedUtc, UpdatedUtc)
-            VALUES (@Id, @ProductKey, @Marketplace, @SourceUrl, @Title, @Category, @ImageUrl, @MetadataStatus, @Notes, @CreatedUtc, @UpdatedUtc)
+            INSERT INTO Products (
+                Id, ProductKey, Marketplace, SourceUrl, Title, Category, ImageUrl, MetadataStatus, Notes,
+                Description, CurrentPriceVnd, OriginalPriceVnd, ShopName, Specifications, LocalImagePathsJson,
+                MetadataSource, LastVerifiedUtc, IsArchived, CreatedUtc, UpdatedUtc)
+            VALUES (
+                @Id, @ProductKey, @Marketplace, @SourceUrl, @Title, @Category, @ImageUrl, @MetadataStatus, @Notes,
+                @Description, @CurrentPriceVnd, @OriginalPriceVnd, @ShopName, @Specifications, @LocalImagePathsJson,
+                @MetadataSource, @LastVerifiedUtc, @IsArchived, @CreatedUtc, @UpdatedUtc)
             ON CONFLICT(Id) DO UPDATE SET
                 ProductKey = excluded.ProductKey,
                 Marketplace = excluded.Marketplace,
@@ -80,6 +87,15 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
                 ImageUrl = excluded.ImageUrl,
                 MetadataStatus = excluded.MetadataStatus,
                 Notes = excluded.Notes,
+                Description = excluded.Description,
+                CurrentPriceVnd = excluded.CurrentPriceVnd,
+                OriginalPriceVnd = excluded.OriginalPriceVnd,
+                ShopName = excluded.ShopName,
+                Specifications = excluded.Specifications,
+                LocalImagePathsJson = excluded.LocalImagePathsJson,
+                MetadataSource = excluded.MetadataSource,
+                LastVerifiedUtc = excluded.LastVerifiedUtc,
+                IsArchived = excluded.IsArchived,
                 UpdatedUtc = excluded.UpdatedUtc;
             """,
             new
@@ -93,10 +109,29 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
                 product.ImageUrl,
                 MetadataStatus = product.MetadataStatus.ToString(),
                 product.Notes,
+                product.Description,
+                CurrentPriceVnd = FormatDecimal(product.CurrentPriceVnd),
+                OriginalPriceVnd = FormatDecimal(product.OriginalPriceVnd),
+                product.ShopName,
+                product.Specifications,
+                LocalImagePathsJson = product.LocalImagePaths is { Count: > 0 }
+                    ? JsonSerializer.Serialize(product.LocalImagePaths)
+                    : null,
+                product.MetadataSource,
+                LastVerifiedUtc = FormatUtc(product.LastVerifiedUtc),
+                IsArchived = product.IsArchived ? 1 : 0,
                 CreatedUtc = product.CreatedUtc.ToString("O"),
                 UpdatedUtc = product.UpdatedUtc.ToString("O")
             },
             cancellationToken: ct));
+    }
+
+    public async Task<Product?> GetProductByIdAsync(string id, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<ProductRow>(new CommandDefinition(
+            "SELECT * FROM Products WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
+        return row == null ? null : MapProduct(row);
     }
 
     public async Task<Product?> GetProductByKeyAsync(string productKey, CancellationToken ct = default)
@@ -109,12 +144,31 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         return row == null ? null : MapProduct(row);
     }
 
-    public async Task<IReadOnlyList<Product>> GetProductsAsync(CancellationToken ct = default)
+    public async Task<Product?> GetProductBySourceUrlAsync(string sourceUrl, CancellationToken ct = default)
     {
         await using var conn = await OpenAsync(ct);
-        var rows = await conn.QueryAsync<ProductRow>(new CommandDefinition(
-            "SELECT * FROM Products ORDER BY CreatedUtc DESC;", cancellationToken: ct));
+        var row = await conn.QuerySingleOrDefaultAsync<ProductRow>(new CommandDefinition(
+            "SELECT * FROM Products WHERE SourceUrl = @SourceUrl;",
+            new { SourceUrl = sourceUrl },
+            cancellationToken: ct));
+        return row == null ? null : MapProduct(row);
+    }
+
+    public async Task<IReadOnlyList<Product>> GetProductsAsync(bool includeArchived = false, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var sql = includeArchived
+            ? "SELECT * FROM Products ORDER BY CreatedUtc DESC;"
+            : "SELECT * FROM Products WHERE IsArchived = 0 ORDER BY CreatedUtc DESC;";
+        var rows = await conn.QueryAsync<ProductRow>(new CommandDefinition(sql, cancellationToken: ct));
         return rows.Select(MapProduct).ToArray();
+    }
+
+    public async Task DeleteProductAsync(string id, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM Products WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
     }
 
     public async Task UpsertAffiliateLinkAsync(AffiliateLink link, CancellationToken ct = default)
@@ -122,14 +176,28 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         await using var conn = await OpenAsync(ct);
         await conn.ExecuteAsync(new CommandDefinition(
             """
-            INSERT INTO AffiliateLinks (Id, ProductId, ProviderName, OriginalUrl, ConvertedUrl, CommissionPercent, EstimatedCommissionVnd, AttributionStatus, EligibilityStatus, CreatedUtc, UpdatedUtc)
-            VALUES (@Id, @ProductId, @ProviderName, @OriginalUrl, @ConvertedUrl, @CommissionPercent, @EstimatedCommissionVnd, @AttributionStatus, @EligibilityStatus, @CreatedUtc, @UpdatedUtc)
+            INSERT INTO AffiliateLinks (
+                Id, ProductId, ProviderName, OriginalUrl, ConvertedUrl, CommissionPercent, EstimatedCommissionVnd,
+                AttributionStatus, EligibilityStatus, ConversionMethod, VerificationStatus, LastVerifiedUtc, Notes,
+                IsArchived, CreatedUtc, UpdatedUtc)
+            VALUES (
+                @Id, @ProductId, @ProviderName, @OriginalUrl, @ConvertedUrl, @CommissionPercent, @EstimatedCommissionVnd,
+                @AttributionStatus, @EligibilityStatus, @ConversionMethod, @VerificationStatus, @LastVerifiedUtc, @Notes,
+                @IsArchived, @CreatedUtc, @UpdatedUtc)
             ON CONFLICT(Id) DO UPDATE SET
+                ProductId = excluded.ProductId,
+                ProviderName = excluded.ProviderName,
+                OriginalUrl = excluded.OriginalUrl,
                 ConvertedUrl = excluded.ConvertedUrl,
                 CommissionPercent = excluded.CommissionPercent,
                 EstimatedCommissionVnd = excluded.EstimatedCommissionVnd,
                 AttributionStatus = excluded.AttributionStatus,
                 EligibilityStatus = excluded.EligibilityStatus,
+                ConversionMethod = excluded.ConversionMethod,
+                VerificationStatus = excluded.VerificationStatus,
+                LastVerifiedUtc = excluded.LastVerifiedUtc,
+                Notes = excluded.Notes,
+                IsArchived = excluded.IsArchived,
                 UpdatedUtc = excluded.UpdatedUtc;
             """,
             new
@@ -143,26 +211,46 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
                 EstimatedCommissionVnd = FormatDecimal(link.EstimatedCommissionVnd),
                 AttributionStatus = link.AttributionStatus.ToString(),
                 EligibilityStatus = link.EligibilityStatus.ToString(),
+                ConversionMethod = link.ConversionMethod.ToString(),
+                VerificationStatus = link.VerificationStatus.ToString(),
+                LastVerifiedUtc = FormatUtc(link.LastVerifiedUtc),
+                link.Notes,
+                IsArchived = link.IsArchived ? 1 : 0,
                 CreatedUtc = link.CreatedUtc.ToString("O"),
                 UpdatedUtc = link.UpdatedUtc.ToString("O")
             },
             cancellationToken: ct));
     }
 
-    public async Task<IReadOnlyList<AffiliateLink>> GetAffiliateLinksByProductAsync(string productId, CancellationToken ct = default)
+    public async Task<AffiliateLink?> GetAffiliateLinkByIdAsync(string id, CancellationToken ct = default)
     {
         await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<AffiliateLinkRow>(new CommandDefinition(
+            "SELECT * FROM AffiliateLinks WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
+        return row == null ? null : MapAffiliateLink(row);
+    }
+
+    public async Task<IReadOnlyList<AffiliateLink>> GetAffiliateLinksByProductAsync(string productId, bool includeArchived = false, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var sql = includeArchived
+            ? "SELECT * FROM AffiliateLinks WHERE ProductId = @ProductId ORDER BY CreatedUtc DESC;"
+            : "SELECT * FROM AffiliateLinks WHERE ProductId = @ProductId AND IsArchived = 0 ORDER BY CreatedUtc DESC;";
         var rows = await conn.QueryAsync<AffiliateLinkRow>(new CommandDefinition(
-            "SELECT * FROM AffiliateLinks WHERE ProductId = @ProductId ORDER BY CreatedUtc DESC;",
+            sql,
             new { ProductId = productId },
             cancellationToken: ct));
-        return rows.Select(r => new AffiliateLink(
-            r.Id, r.ProductId, r.ProviderName, r.OriginalUrl, r.ConvertedUrl,
-            ParseDecimal(r.CommissionPercent), ParseDecimal(r.EstimatedCommissionVnd),
-            Enum.Parse<AttributionStatus>(r.AttributionStatus),
-            Enum.Parse<EligibilityStatus>(r.EligibilityStatus),
-            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
-            DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture))).ToArray();
+        return rows.Select(MapAffiliateLink).ToArray();
+    }
+
+    public async Task<IReadOnlyList<AffiliateLink>> GetAllAffiliateLinksAsync(bool includeArchived = false, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var sql = includeArchived
+            ? "SELECT * FROM AffiliateLinks ORDER BY CreatedUtc DESC;"
+            : "SELECT * FROM AffiliateLinks WHERE IsArchived = 0 ORDER BY CreatedUtc DESC;";
+        var rows = await conn.QueryAsync<AffiliateLinkRow>(new CommandDefinition(sql, cancellationToken: ct));
+        return rows.Select(MapAffiliateLink).ToArray();
     }
 
     public async Task UpsertContentDraftAsync(ContentDraft draft, CancellationToken ct = default)
@@ -505,11 +593,43 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
             row.AiUsageRecords, row.ActivityLogs, row.AppSettings, row.AppliedMigrations);
     }
 
-    private static Product MapProduct(ProductRow r) => new(
-        r.Id, r.ProductKey, r.Marketplace, r.SourceUrl, r.Title, r.Category, r.ImageUrl,
-        Enum.Parse<MetadataStatus>(r.MetadataStatus), r.Notes,
+    private static Product MapProduct(ProductRow r)
+    {
+        IReadOnlyList<string>? localImages = null;
+        if (!string.IsNullOrWhiteSpace(r.LocalImagePathsJson))
+        {
+            try { localImages = JsonSerializer.Deserialize<string[]>(r.LocalImagePathsJson); }
+            catch (JsonException) { localImages = null; }
+        }
+
+        return new Product(
+            r.Id, r.ProductKey, r.Marketplace, r.SourceUrl, r.Title, r.Category, r.ImageUrl,
+            Enum.Parse<MetadataStatus>(r.MetadataStatus), r.Notes,
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+            DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture),
+            r.Description,
+            ParseDecimal(r.CurrentPriceVnd),
+            ParseDecimal(r.OriginalPriceVnd),
+            r.ShopName,
+            r.Specifications,
+            localImages,
+            string.IsNullOrWhiteSpace(r.MetadataSource) ? "OperatorManual" : r.MetadataSource,
+            ParseUtc(r.LastVerifiedUtc),
+            r.IsArchived != 0);
+    }
+
+    private static AffiliateLink MapAffiliateLink(AffiliateLinkRow r) => new(
+        r.Id, r.ProductId, r.ProviderName, r.OriginalUrl, r.ConvertedUrl,
+        ParseDecimal(r.CommissionPercent), ParseDecimal(r.EstimatedCommissionVnd),
+        Enum.Parse<AttributionStatus>(r.AttributionStatus),
+        Enum.Parse<EligibilityStatus>(r.EligibilityStatus),
         DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
-        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture),
+        Enum.TryParse<ConversionMethod>(r.ConversionMethod, out var cm) ? cm : ConversionMethod.ManualImport,
+        Enum.TryParse<AffiliateVerificationStatus>(r.VerificationStatus, out var vs) ? vs : AffiliateVerificationStatus.OperatorEntered,
+        ParseUtc(r.LastVerifiedUtc),
+        r.Notes,
+        r.IsArchived != 0);
 
     private static ContentDraft MapContentDraft(ContentDraftRow r) => new(
         r.Id, r.ProductId, Enum.Parse<SocialChannel>(r.Channel), r.TitleIntro, r.BodyText, r.DisclosureText,
@@ -568,6 +688,15 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         public string? ImageUrl { get; set; }
         public string MetadataStatus { get; set; } = "";
         public string? Notes { get; set; }
+        public string? Description { get; set; }
+        public string? CurrentPriceVnd { get; set; }
+        public string? OriginalPriceVnd { get; set; }
+        public string? ShopName { get; set; }
+        public string? Specifications { get; set; }
+        public string? LocalImagePathsJson { get; set; }
+        public string? MetadataSource { get; set; }
+        public string? LastVerifiedUtc { get; set; }
+        public int IsArchived { get; set; }
         public string CreatedUtc { get; set; } = "";
         public string UpdatedUtc { get; set; } = "";
     }
@@ -583,6 +712,11 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         public string? EstimatedCommissionVnd { get; set; }
         public string AttributionStatus { get; set; } = "";
         public string EligibilityStatus { get; set; } = "";
+        public string? ConversionMethod { get; set; }
+        public string? VerificationStatus { get; set; }
+        public string? LastVerifiedUtc { get; set; }
+        public string? Notes { get; set; }
+        public int IsArchived { get; set; }
         public string CreatedUtc { get; set; } = "";
         public string UpdatedUtc { get; set; } = "";
     }

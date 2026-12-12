@@ -32,29 +32,31 @@ public static class DomainValidation
         "đảm bảo 100%"
     ];
 
-    public static Uri ValidateHttpsUri(string raw)
+    public static Uri ValidateWebUri(string raw, bool allowHttp = false)
     {
         if (string.IsNullOrWhiteSpace(raw) ||
-            !Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
-            uri.Scheme != "https" ||
+            !Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) ||
+            (allowHttp ? uri.Scheme is not ("https" or "http") : uri.Scheme != "https") ||
             uri.IsLoopback ||
             !uri.IsDefaultPort ||
             uri.UserInfo.Length != 0 ||
             uri.HostNameType != UriHostNameType.Dns ||
             uri.AbsolutePath.Length <= 1 ||
-            raw.Any(char.IsWhiteSpace) ||
+            raw.Trim().Any(char.IsWhiteSpace) ||
             raw.Contains('\\') ||
             raw.Any(char.IsControl))
         {
-            throw new InvalidDataException("URL HTTPS không hợp lệ.");
+            throw new InvalidDataException(allowHttp ? "URL HTTP/HTTPS không hợp lệ hoặc không an toàn." : "URL HTTPS không hợp lệ.");
         }
 
         return uri;
     }
 
-    public static (string Marketplace, string ProductKey) ValidateSupportedProductUrl(string rawUrl)
+    public static Uri ValidateHttpsUri(string raw) => ValidateWebUri(raw, allowHttp: false);
+
+    public static (string Marketplace, string ProductKey) ValidateSupportedProductUrl(string rawUrl, bool allowOtherMarketplace = false)
     {
-        var source = ValidateHttpsUri(rawUrl);
+        var source = ValidateWebUri(rawUrl, allowHttp: true);
         var path = source.AbsolutePath.TrimEnd('/');
 
         if (source.IdnHost is "shopee.vn" or "www.shopee.vn")
@@ -64,7 +66,7 @@ public static class DomainValidation
                 return ("Shopee", $"shopee-vn-{match.Groups[1].Value}-{match.Groups[2].Value}");
         }
 
-        if (source.IdnHost is "s.shopee.vn" or "shope.ee")
+        if (source.IdnHost is "s.shopee.vn" or "shope.ee" or "vn.shp.ee")
         {
             if (Regex.IsMatch(path, @"\A/[a-zA-Z0-9_-]+\z"))
                 return ("Shopee", $"shopee-short-{path[1..]}");
@@ -84,15 +86,65 @@ public static class DomainValidation
         if (source.IdnHost == "vt.tiktok.com" && Regex.IsMatch(path, @"\A/[a-zA-Z0-9_-]+\z"))
             return ("TikTokShop", $"tiktok-short-{path[1..]}");
 
-        if (source.IdnHost is "lazada.vn" or "www.lazada.vn" &&
-            path.StartsWith("/products/", StringComparison.Ordinal) &&
-            path.EndsWith(".html", StringComparison.Ordinal))
+        if (source.IdnHost is "lazada.vn" or "www.lazada.vn" or "s.lazada.vn")
         {
-            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12].ToLowerInvariant();
-            return ("Lazada", $"lazada-vn-{hash}");
+            if (source.IdnHost == "s.lazada.vn" && Regex.IsMatch(path, @"\A/[a-zA-Z0-9._-]+\z"))
+                return ("Lazada", $"lazada-short-{path[1..]}");
+            if (path.StartsWith("/products/", StringComparison.Ordinal) && path.EndsWith(".html", StringComparison.Ordinal))
+            {
+                var itemMatch = Regex.Match(path, @"-i([0-9]{1,22})(?:-s[0-9]{1,22})?\.html\z");
+                if (itemMatch.Success)
+                    return ("Lazada", $"lazada-vn-{itemMatch.Groups[1].Value}");
+
+                var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12].ToLowerInvariant();
+                return ("Lazada", $"lazada-vn-{hash}");
+            }
+        }
+
+        if (allowOtherMarketplace)
+        {
+            var normalized = $"{source.IdnHost.ToLowerInvariant()}{path}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..16].ToLowerInvariant();
+            return ("Other", $"other-{hash}");
         }
 
         throw new InvalidDataException("URL sản phẩm không thuộc sàn hoặc định dạng được hỗ trợ.");
+    }
+
+    public static string ValidateConvertedAffiliateUrl(string rawConvertedUrl, string originalProductUrl)
+    {
+        var trimmed = rawConvertedUrl?.Trim() ?? "";
+        var convertedUri = ValidateWebUri(trimmed, allowHttp: true);
+        var originalUri = ValidateWebUri(originalProductUrl, allowHttp: true);
+        if (string.Equals(convertedUri.AbsoluteUri, originalUri.AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("URL affiliate đã chuyển đổi phải khác URL sản phẩm gốc.");
+        // Preserve exact trimmed string including all attribution query parameters.
+        return trimmed;
+    }
+
+    public static CommissionBreakdown CalculateCommission(
+        decimal? productPriceVnd,
+        decimal? commissionPercent,
+        decimal? providerReportedEstimatedVnd)
+    {
+        if (productPriceVnd < 0)
+            throw new InvalidDataException("Giá sản phẩm không được âm.");
+        if (commissionPercent is < 0 or > 100)
+            throw new InvalidDataException("Phần trăm hoa hồng phải nằm trong khoảng 0 đến 100.");
+        if (providerReportedEstimatedVnd < 0)
+            throw new InvalidDataException("Hoa hồng ước tính không được âm.");
+
+        decimal? gross = productPriceVnd is { } price && commissionPercent is { } pct
+            ? Math.Round(price * (pct / 100m), 2, MidpointRounding.AwayFromZero)
+            : null;
+
+        return new CommissionBreakdown(
+            ProductPriceVnd: productPriceVnd,
+            CommissionPercent: commissionPercent,
+            EstimatedGrossCommissionVnd: gross,
+            ProviderReportedEstimatedVnd: providerReportedEstimatedVnd,
+            ActualConfirmedCommissionVnd: null,
+            WithdrawableBalanceVnd: null);
     }
 
     public static AffiliateListing ValidateAffiliateListing(AffiliateListing input)

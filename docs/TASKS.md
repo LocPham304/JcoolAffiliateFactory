@@ -6,15 +6,16 @@
 | T01 | Integration Prototype: hợp đồng tích hợp, khảo sát Muasam.pro, adapter Threads & Facebook Pages (Graph API v27.0), sản phẩm thật + media, dry run đầu-cuối, Opportunity Engine và kiểm thử (`28bb709`) | Hoàn thành ([báo cáo T01](T01-REPORT.md)). |
 | T02 | Project Bootstrap & Core Foundation: solution sản phẩm `JcoolAffiliateFactory.sln`, WPF thuần, MVVM nhẹ, SQLite + Dapper + migration SQL, DPAPI, Serilog lọc bí mật, Worker nền và smoke test (`effff6e`) | Hoàn thành ([báo cáo T02](T02-REPORT.md)). |
 | T03 | Desktop UI Shell & Design System: Modern Dark Control Center, `Tokens`/`Icons`/`Controls`, khung cửa sổ tùy biến `1440×900` / `1024×640`, sidebar thu gọn, điều hướng lazy 10 màn hình `D01–D10`, Visual QA và tài liệu `design_UI/` (`cc68478`) | Hoàn thành ([báo cáo T03](T03-REPORT.md)). |
-| T04 | Account Manager & Secure Connections: `AccountManagerService` 9 trạng thái, cấu hình & kiểm chứng Gemini thật qua `PasswordBox` + DPAPI (9 model động, `gemini-3.5-flash-lite`), Muasam.pro `ManualOnly`, Threads OAuth PKCE+State, Facebook Page discovery + permission inspection + revocation, đồng bộ D01/D02/D10 | **Hoàn thành — Dừng tại T04 ([báo cáo T04](T04-REPORT.md)). Chờ phê duyệt T05.** |
-| T05 | Product Catalog & Manual Affiliate Links Workflow (`D03 Sản phẩm` & `D04 Kho Affiliate`) | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
-| T06 trở đi | AI Content Generation & Manual Review Queue (`D06`), Opportunity Hunter (`D07`), Local Scheduler (`D05`), Live Publishing Gate & Reconciliation (`D08`) | Chưa lập kế hoạch triển khai chi tiết |
+| T04 | Account Manager & Secure Connections: `AccountManagerService` 9 trạng thái, cấu hình & kiểm chứng Gemini thật qua `PasswordBox` + DPAPI (9 model động, `gemini-3.5-flash-lite`), Muasam.pro `ManualOnly`, Threads OAuth PKCE+State, Facebook Page discovery + permission inspection + revocation, đồng bộ D01/D02/D10 (`b9b2b24`) | Hoàn thành ([báo cáo T04](T04-REPORT.md)). |
+| T05 | Affiliate Converter & Product Catalog (`v0.5.0-t05`): `Migration 002`, `ProductService`, `AffiliateLinkService`, `LocalProductImageStorage`, `ManualAffiliateProvider` capability flags, hoàn thiện D03 Sản phẩm & D04 Kho Affiliate, đồng bộ chỉ số thật trên D01 | **Hoàn thành — Dừng tại T05 ([báo cáo T05](T05-REPORT.md)). Chờ phê duyệt T06.** |
+| T06 | AI Content Generation & Manual Review Queue (`D06 Nội dung`) tích hợp dữ liệu sản phẩm thật từ D03/D04 và Gemini (`IAIProvider`) | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
+| T07 trở đi | Opportunity Engine (`D07`), Local Campaign Scheduler (`D05`), Live Social Publishing & Reconciliation, Revenue Sync (`D08`) | Chưa lập kế hoạch triển khai chi tiết |
 
-## Phạm vi T05 đề xuất (chưa bắt đầu, chờ phê duyệt)
+## Phạm vi T06 đề xuất (chưa bắt đầu, chờ phê duyệt)
 
-- **D03 — Sản phẩm:** Biểu mẫu thêm/sửa/xóa sản phẩm thật (Shopee, TikTok Shop, Lazada) lưu trực tiếp vào bảng `Products` trên SQLite, xác thực URL qua `DomainValidation`, giữ nguyên `null` cho metadata chưa rõ, lọc tìm kiếm và gắn bộ ảnh nguồn đã duyệt (`source.json`) hoặc ảnh minh họa AI có nhãn.
-- **D04 — Kho Affiliate:** Biểu mẫu nhập tay liên kết tiếp thị (`OriginalUrl`, `ConvertedUrl`, `CommissionPercent`, `EstimatedCommissionVnd`) lưu vào bảng `AffiliateLinks`, mở nhanh `https://vyto.muasam.pro`, hiển thị rõ trạng thái `ManualOnly` / `Eligibility = Blocked` (không tự động hóa trình duyệt khi chưa có xác nhận cấp phép).
-- **Kiểm thử & QA:** Kiểm thử xác thực URL/hoa hồng, lưu bền vững SQLite qua khởi động lại và Visual QA cho `D03`/`D04`.
+- **D06 — Nội dung (AI Content Studio & Review Queue):** Chọn sản phẩm đã lưu ở D03/D04, gọi `IAIProvider` (`gemini-3.5-flash-lite`, tôn trọng cache 30 phút và trần `20` lượt / `50.000` token/ngày) sinh bộ nội dung tiếng Việt (Threads, Facebook, giới thiệu ngắn, disclosure bắt buộc) chỉ dựa trên metadata đã lưu (giữ nguyên ẩn số, chặn bịa thông số/chính hãng/trị bệnh).
+- **Quy trình duyệt thủ công & lưu `ContentDrafts`:** Xem trước nội dung, chỉnh sửa bản nháp, duyệt rõ ràng theo SHA-256 (`Pending` -> `ApprovedDryOnly` / `Rejected`), sao chép nhanh bài đã duyệt cho quy trình đăng thủ công khi Threads/Facebook live OAuth còn bị chặn.
+- **Kiểm thử & QA:** Kiểm thử sinh JSON có kiểm soát, chống bịa đặt, tôn trọng hạn mức AI, lưu `ContentDrafts` & `AIUsages` trên SQLite, và Visual QA cho `D06`.
 
 ## Blocker vận hành còn mở
 

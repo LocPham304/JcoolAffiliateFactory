@@ -74,6 +74,25 @@ public interface IAiStateStore
     void SaveState(AiProviderState state);
 }
 
+public sealed record AffiliateProviderCapabilities(
+    string ProviderName,
+    string ProviderUrl,
+    bool ManualLinkImport,
+    bool AutomaticConversion,
+    bool CommissionLookup,
+    bool ClickStatistics,
+    bool OrderStatistics,
+    bool PublicPromotionEligibility,
+    string StatusSummary);
+
+public sealed record CommissionBreakdown(
+    decimal? ProductPriceVnd,
+    decimal? CommissionPercent,
+    decimal? EstimatedGrossCommissionVnd,
+    decimal? ProviderReportedEstimatedVnd,
+    decimal? ActualConfirmedCommissionVnd,
+    decimal? WithdrawableBalanceVnd);
+
 public sealed record AffiliateListing(
     string Url,
     string? Title = null,
@@ -85,6 +104,7 @@ public sealed record AffiliateListing(
 public interface IAffiliateProvider
 {
     string Name { get; }
+    AffiliateProviderCapabilities Capabilities { get; }
     AffiliateListing Import(AffiliateListing input);
 }
 

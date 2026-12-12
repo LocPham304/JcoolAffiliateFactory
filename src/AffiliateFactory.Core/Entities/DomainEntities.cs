@@ -25,7 +25,16 @@ public sealed record Product(
     MetadataStatus MetadataStatus,
     string? Notes,
     DateTimeOffset CreatedUtc,
-    DateTimeOffset UpdatedUtc);
+    DateTimeOffset UpdatedUtc,
+    string? Description = null,
+    decimal? CurrentPriceVnd = null,
+    decimal? OriginalPriceVnd = null,
+    string? ShopName = null,
+    string? Specifications = null,
+    IReadOnlyList<string>? LocalImagePaths = null,
+    string MetadataSource = "OperatorManual",
+    DateTimeOffset? LastVerifiedUtc = null,
+    bool IsArchived = false);
 
 public sealed record AffiliateLink(
     string Id,
@@ -38,7 +47,12 @@ public sealed record AffiliateLink(
     AttributionStatus AttributionStatus,
     EligibilityStatus EligibilityStatus,
     DateTimeOffset CreatedUtc,
-    DateTimeOffset UpdatedUtc);
+    DateTimeOffset UpdatedUtc,
+    ConversionMethod ConversionMethod = ConversionMethod.ManualImport,
+    AffiliateVerificationStatus VerificationStatus = AffiliateVerificationStatus.OperatorEntered,
+    DateTimeOffset? LastVerifiedUtc = null,
+    string? Notes = null,
+    bool IsArchived = false);
 
 public sealed record ContentDraft(
     string Id,

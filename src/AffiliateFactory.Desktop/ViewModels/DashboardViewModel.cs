@@ -13,6 +13,8 @@ public sealed class DashboardViewModel : PageViewModelBase
 {
     private readonly AppBootstrapService bootstrapService;
     private readonly IAppRepository repository;
+    private readonly ProductService productService;
+    private readonly AffiliateLinkService affiliateLinkService;
     private readonly IntegrationStatusService integrationStatusService;
     private readonly IWorkerCoordinator workerCoordinator;
     private readonly IShellFeedbackService feedback;
@@ -26,6 +28,8 @@ public sealed class DashboardViewModel : PageViewModelBase
     private string publishedPostsCaption = "Chưa có bài đăng thật (0 bản ghi dry run)";
     private string activeCampaignsText = "0";
     private string activeCampaignsCaption = "Chưa kích hoạt · Bộ lập lịch thuộc T05+";
+    private string catalogProductsCountText = "0";
+    private string catalogAffiliateCoverageText = "0 sản phẩm có link · 0 liên kết Affiliate";
     private string workerStatusLabel = "Idle";
     private string workerStatusDetail = "Không tự động chạy khi mở ứng dụng · Đã hoàn tất 0 tác vụ cục bộ";
     private string campaignNote = "Các nút điều khiển chiến dịch bị khóa an toàn cho đến khi bộ lập lịch và kết nối mạng xã hội được cấp phép hoàn tất.";
@@ -34,6 +38,8 @@ public sealed class DashboardViewModel : PageViewModelBase
     public DashboardViewModel(
         AppBootstrapService bootstrapService,
         IAppRepository repository,
+        ProductService productService,
+        AffiliateLinkService affiliateLinkService,
         IntegrationStatusService integrationStatusService,
         AccountManagerService accountManagerService,
         IWorkerCoordinator workerCoordinator,
@@ -43,6 +49,8 @@ public sealed class DashboardViewModel : PageViewModelBase
     {
         this.bootstrapService = bootstrapService;
         this.repository = repository;
+        this.productService = productService;
+        this.affiliateLinkService = affiliateLinkService;
         this.integrationStatusService = integrationStatusService;
         this.workerCoordinator = workerCoordinator;
         this.feedback = feedback;
@@ -63,6 +71,8 @@ public sealed class DashboardViewModel : PageViewModelBase
 
         this.workerCoordinator.StatusChanged += OnWorkerStatusChanged;
         accountManagerService.AccountsChanged += (_, _) => _ = RefreshAsync();
+        this.productService.CatalogChanged += (_, _) => _ = RefreshAsync();
+        this.affiliateLinkService.LinksChanged += (_, _) => _ = RefreshAsync();
         ApplyWorkerSnapshot(this.workerCoordinator.GetStatus());
     }
 
@@ -86,6 +96,8 @@ public sealed class DashboardViewModel : PageViewModelBase
     public string PublishedPostsCaption { get => publishedPostsCaption; private set => SetProperty(ref publishedPostsCaption, value); }
     public string ActiveCampaignsText { get => activeCampaignsText; private set => SetProperty(ref activeCampaignsText, value); }
     public string ActiveCampaignsCaption { get => activeCampaignsCaption; private set => SetProperty(ref activeCampaignsCaption, value); }
+    public string CatalogProductsCountText { get => catalogProductsCountText; private set => SetProperty(ref catalogProductsCountText, value); }
+    public string CatalogAffiliateCoverageText { get => catalogAffiliateCoverageText; private set => SetProperty(ref catalogAffiliateCoverageText, value); }
     public string WorkerStatusLabel { get => workerStatusLabel; private set => SetProperty(ref workerStatusLabel, value); }
     public string WorkerStatusDetail { get => workerStatusDetail; private set => SetProperty(ref workerStatusDetail, value); }
     public string CampaignNote { get => campaignNote; private set => SetProperty(ref campaignNote, value); }
@@ -107,6 +119,10 @@ public sealed class DashboardViewModel : PageViewModelBase
 
     protected override async Task LoadCoreAsync(CancellationToken ct)
     {
+        var catalogMetrics = await productService.GetSummaryMetricsAsync(ct);
+        CatalogProductsCountText = catalogMetrics.TotalActiveProducts.ToString();
+        CatalogAffiliateCoverageText = $"{catalogMetrics.ProductsWithAffiliateLinks} SP có link · {catalogMetrics.TotalActiveAffiliateLinks} link Affiliate";
+
         var receipts = await repository.GetPublishingReceiptsAsync(ct);
         var livePublished = receipts.Count(r => !r.IsDryRun && r.Status == PublishingStatus.Published);
         var dryRuns = receipts.Count(r => r.IsDryRun);

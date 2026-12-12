@@ -7,53 +7,378 @@
         <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
     </UserControl.Resources>
 
-    <Grid Margin="{StaticResource PagePadding}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <Grid>
+        <Grid Margin="{StaticResource PagePadding}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <!-- Search & Filter Bar -->
-        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" Padding="12">
-            <Grid>
+            <!-- Summary Counters Row -->
+            <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,-10,12">
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="SP ĐANG HOẠT ĐỘNG" Style="{StaticResource SectionHeadingStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding TotalActiveCount}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="ĐÃ CÓ AFFILIATE" Style="{StaticResource SectionHeadingStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding WithAffiliateCount}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="CHƯA CÓ AFFILIATE" Style="{StaticResource SectionHeadingStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding WithoutAffiliateCount}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource WarningBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="ĐÃ LƯU TRỮ" Style="{StaticResource SectionHeadingStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding ArchivedCount}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Search, Filter, Sort & Add Toolbar -->
+            <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="Tìm theo tên, mô tả, cửa hàng, danh mục, mã sản phẩm hoặc URL..." />
+                        <Button Grid.Column="2" Content="+ Thêm sản phẩm" Style="{StaticResource PrimaryButtonStyle}"
+                                AutomationProperties.AutomationId="AddProductButton"
+                                Command="{Binding OpenAddDialogCommand}" />
+                    </Grid>
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ComboBox Width="130" Margin="0,0,8,4" ItemsSource="{Binding Marketplaces}" SelectedItem="{Binding SelectedMarketplace}" />
+                        <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" />
+                        <ComboBox Width="165" Margin="0,0,8,4" ItemsSource="{Binding AffiliateFilters}" SelectedItem="{Binding SelectedAffiliateFilter}" />
+                        <ComboBox Width="195" Margin="0,0,12,4" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" />
+                        <CheckBox Content="Hiện lưu trữ" IsChecked="{Binding IncludeArchived}" VerticalAlignment="Center" Margin="0,0,0,4" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Master-Detail Catalog Workspace -->
+            <Grid Grid.Row="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="10" />
-                    <ColumnDefinition Width="170" />
-                    <ColumnDefinition Width="10" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.65*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" MinWidth="245" MaxWidth="370" />
                 </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                         Tag="Tìm theo tên sản phẩm, mã khóa hoặc URL..." />
-                <ComboBox Grid.Column="2" ItemsSource="{Binding Marketplaces}" SelectedItem="{Binding SelectedMarketplace}" />
-                <Button Grid.Column="4" Content="Thêm sản phẩm (T04)" Style="{StaticResource PrimaryButtonStyle}"
-                        Command="{Binding AddProductPlaceholderCommand}"
-                        ToolTip="Biểu mẫu thêm sản phẩm thủ công sẽ mở ở giai đoạn T04" />
+
+                <!-- Left: Compact Product DataGrid / Empty State -->
+                <Grid Grid.Column="0">
+                    <DataGrid ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}"
+                              HorizontalScrollBarVisibility="Disabled"
+                              RowHeight="44"
+                              Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Ảnh" Width="48">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Width="30" Height="30" CornerRadius="5" Background="{StaticResource ElevatedSurfaceBrush}"
+                                                BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1" ClipToBounds="True">
+                                            <Grid>
+                                                <Path Data="{StaticResource IconProducts}" Stroke="{StaticResource MutedTextBrush}"
+                                                      StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform"
+                                                      Visibility="{Binding HasThumbnail, Converter={StaticResource InverseBoolToVis}}" />
+                                                <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill"
+                                                       Visibility="{Binding HasThumbnail, Converter={StaticResource BoolToVis}}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Sàn" Binding="{Binding Marketplace}" Width="88">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding Marketplace}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Sản phẩm" Binding="{Binding TitleDisplay}" Width="*" MinWidth="120">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding TitleDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Giá VND" Binding="{Binding PriceDisplay}" Width="86">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding PriceDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="HH (VND)" Binding="{Binding EstimatedCommissionDisplay}" Width="84">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding EstimatedCommissionDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Link" Binding="{Binding AffiliateBadge}" Width="68">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding AffiliateBadge}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Border Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                        <StackPanel HorizontalAlignment="Center" MaxWidth="420">
+                            <Path Data="{StaticResource IconProducts}" Stroke="{StaticResource MutedTextBrush}"
+                                  StrokeThickness="1.5" Width="28" Height="28" Stretch="Uniform" Margin="0,0,0,10" />
+                            <TextBlock Text="Chưa có sản phẩm phù hợp" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Nhấn '+ Thêm sản phẩm' để nhập URL sản phẩm thật từ Shopee, TikTok Shop, Lazada hoặc nguồn khác vào kho SQLite."
+                                       Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,12" />
+                            <Button Content="+ Thêm sản phẩm đầu tiên" Style="{StaticResource PrimaryButtonStyle}"
+                                    HorizontalAlignment="Center" Command="{Binding OpenAddDialogCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Right: Selected Product Details Panel -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding HasSelectedProduct, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="56" Height="56" CornerRadius="8" Background="{StaticResource ElevatedSurfaceBrush}"
+                                            BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1" Margin="0,0,12,0" ClipToBounds="True">
+                                        <Grid>
+                                            <Path Data="{StaticResource IconProducts}" Stroke="{StaticResource MutedTextBrush}"
+                                                  StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform"
+                                                  Visibility="{Binding SelectedProduct.HasThumbnail, Converter={StaticResource InverseBoolToVis}}" />
+                                            <Image Source="{Binding SelectedProduct.ThumbnailPath}" Stretch="UniformToFill"
+                                                   Visibility="{Binding SelectedProduct.HasThumbnail, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SelectedProduct.TitleDisplay}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedProduct.ProductKey}" FontFamily="{StaticResource MonoFontFamily}"
+                                                   FontSize="11" Foreground="{StaticResource PrimaryAccentBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,4,0" Padding="10,7">
+                                        <StackPanel>
+                                            <TextBlock Text="GIÁ HIỆN TẠI" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" />
+                                            <TextBlock Text="{Binding SelectedProduct.PriceDisplay}" FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="4,0,0,0" Padding="10,7">
+                                        <StackPanel>
+                                            <TextBlock Text="HOA HỒNG ƯỚC TÍNH" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" />
+                                            <TextBlock Text="{Binding SelectedProduct.EstimatedCommissionDisplay}" FontSize="13.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource WarningBrush}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+
+                                <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,10" Padding="10,8">
+                                    <StackPanel>
+                                        <TextBlock Text="CHI TIẾT METADATA (CHƯA RÕ GIỮ NGUYÊN)" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                                        <TextBlock Text="{Binding SelectedProduct.CategoryDisplay, StringFormat=Danh mục: {0}}" FontSize="12" Margin="0,0,0,3" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedProduct.OriginalPriceDisplay, StringFormat=Giá gốc: {0}}" FontSize="12" Margin="0,0,0,3" />
+                                        <TextBlock Text="{Binding SelectedProduct.Item.Product.ShopName, StringFormat=Cửa hàng: {0}, TargetNullValue='Cửa hàng: Chưa rõ'}" FontSize="12" Margin="0,0,0,3" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedProduct.LocalImageCountText, StringFormat=Hình ảnh: {0}}" FontSize="12" Margin="0,0,0,3" />
+                                        <TextBlock Text="{Binding SelectedProduct.StatusDisplay, StringFormat=Trạng thái: {0}}" FontSize="12" Margin="0,0,0,3" />
+                                        <TextBlock Text="{Binding SelectedProduct.Item.Product.MetadataSource, StringFormat=Nguồn: {0}}" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding SelectedProduct.Item.Product.Description, TargetNullValue='Mô tả: Chưa nhập'}" FontSize="11.5"
+                                                   Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,3" />
+                                        <TextBlock Text="{Binding SelectedProduct.Item.Product.Notes, TargetNullValue=''}" FontSize="11.5"
+                                                   Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <WrapPanel>
+                                    <Button Content="Gán link (D04)" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding OpenInAffiliateScreenCommand}" Margin="0,0,6,6" />
+                                    <Button Content="Chỉnh sửa" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenEditDialogCommand}" Margin="0,0,6,6" />
+                                    <Button Content="{Binding ArchiveActionLabel}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleArchiveCommand}" Margin="0,0,6,6" />
+                                    <Button Content="Xóa" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDeleteCommand}" Margin="0,0,0,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <TextBlock Text="Chọn một sản phẩm ở danh sách bên trái để xem chi tiết metadata, hình ảnh và liên kết affiliate."
+                                   Style="{StaticResource MutedCaptionStyle}" VerticalAlignment="Center" TextAlignment="Center"
+                                   Visibility="{Binding HasSelectedProduct, Converter={StaticResource InverseBoolToVis}}" />
+                    </Grid>
+                </Border>
             </Grid>
-        </Border>
+        </Grid>
 
-        <!-- Product Table -->
-        <DataGrid Grid.Row="1" ItemsSource="{Binding Products}"
-                  Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Sàn" Binding="{Binding Marketplace}" Width="110" />
-                <DataGridTextColumn Header="Mã sản phẩm" Binding="{Binding ProductKey}" Width="210" />
-                <DataGridTextColumn Header="Tiêu đề đã rà soát" Binding="{Binding Title}" Width="*" />
-                <DataGridTextColumn Header="Trạng thái" Binding="{Binding MetadataStatus}" Width="130" />
-                <DataGridTextColumn Header="Cập nhật (UTC)" Binding="{Binding UpdatedUtc, StringFormat=yyyy-MM-dd HH:mm}" Width="140" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <!-- Add / Edit Product Dark Modal Overlay -->
+        <Grid Background="#C00A0C12" Visibility="{Binding IsEditorOpen, Converter={StaticResource BoolToVis}}">
+            <Border MaxWidth="700" MaxHeight="610" Margin="24"
+                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Background="{StaticResource CardSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrushStrong}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusLarge}" Padding="20">
+                <DockPanel LastChildFill="True">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="{Binding EditorTitleHeading}" FontSize="15.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource IconButtonStyle}" HorizontalAlignment="Right" Command="{Binding CloseEditorCommand}" ToolTip="Đóng">
+                            <Path Data="{StaticResource IconClose}" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6" Width="11" Height="11" Stretch="Uniform" />
+                        </Button>
+                    </Grid>
 
-        <!-- Empty State -->
-        <Border Grid.Row="1" Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
-                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-            <StackPanel HorizontalAlignment="Center" MaxWidth="460">
-                <Path Data="{StaticResource IconProducts}" Stroke="{StaticResource MutedTextBrush}"
-                      StrokeThickness="1.5" Width="30" Height="30" Stretch="Uniform" Margin="0,0,0,10" />
-                <TextBlock Text="Chưa có sản phẩm nào trong kho cục bộ" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock Text="Danh sách sản phẩm lưu trên bảng Products (SQLite). Luồng nhập tay sản phẩm thật từ Shopee, TikTok Shop và Lazada sẽ được kích hoạt ở giai đoạn T04."
-                           Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
-            </StackPanel>
-        </Border>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Border Style="{StaticResource ErrorStateBorderStyle}" Margin="0,0,0,10"
+                                Visibility="{Binding HasFormValidationError, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding FormValidationError}" Foreground="#FCA5A5" TextWrapping="Wrap" FontSize="12" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Hủy" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CloseEditorCommand}" Margin="0,0,8,0" />
+                            <Button Content="Lưu sản phẩm" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveProductCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                        <StackPanel Width="640">
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="170" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="URL sản phẩm gốc (HTTP/HTTPS) *" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormSourceUrl, UpdateSourceTrigger=PropertyChanged}" Tag="https://shopee.vn/... hoặc https://shop.tiktok.com/..." />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Sàn thương mại" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <ComboBox ItemsSource="{Binding EditorMarketplaces}" SelectedItem="{Binding FormMarketplace}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.4*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Tiêu đề sản phẩm (để trống nếu chưa rõ)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormTitle, UpdateSourceTrigger=PropertyChanged}" Tag="Ví dụ: Chuột không dây Logitech M331" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Danh mục" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormCategory, UpdateSourceTrigger=PropertyChanged}" Tag="Phụ kiện công nghệ / Gia dụng..." />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Giá hiện tại (VND)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormCurrentPrice, UpdateSourceTrigger=PropertyChanged}" Tag="299000" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Giá gốc (VND, tùy chọn)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormOriginalPrice, UpdateSourceTrigger=PropertyChanged}" Tag="399000" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Tên cửa hàng (tùy chọn)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormShopName, UpdateSourceTrigger=PropertyChanged}" Tag="Shop chính thức / ..." />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="Mô tả ngắn (không bịa thông số chưa kiểm chứng)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding FormDescription, UpdateSourceTrigger=PropertyChanged}" Tag="Tóm tắt sự thật đã quan sát trên trang sản phẩm..." />
+                            </StackPanel>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Thông số kỹ thuật (tùy chọn)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormSpecifications, UpdateSourceTrigger=PropertyChanged}" Tag="Dung tích 500 ml, thép không gỉ..." />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Ghi chú nội bộ (tùy chọn)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding FormNotes, UpdateSourceTrigger=PropertyChanged}" Tag="Ghi chú nguồn xác minh..." />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Product Images (Local Upload + Optional Authorized URL) -->
+                            <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="HÌNH ẢNH SẢN PHẨM (ẢNH CỤC BỘ ≤ 5 MB HOẶC URL ĐƯỢC PHÉP)" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                                        <Button Content="Chọn ảnh từ máy" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right"
+                                                Padding="10,4" Click="OnPickLocalImageClick" />
+                                    </Grid>
+                                    <TextBox Text="{Binding FormImageUrl, UpdateSourceTrigger=PropertyChanged}" Tag="URL ảnh HTTPS được cấp phép sử dụng (tùy chọn)..." Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding FormLocalImages}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{Binding}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="1" Content="Gỡ" Style="{StaticResource DestructiveButtonStyle}" Padding="8,2" FontSize="11"
+                                                            Tag="{Binding}" Click="OnRemoveLocalImageClick" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <CheckBox IsChecked="{Binding FormMarkVerified}">
+                                <TextBlock Text="Đánh dấu metadata đã được người vận hành rà soát thủ công" FontSize="12" TextWrapping="Wrap" />
+                            </CheckBox>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

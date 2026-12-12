@@ -7,11 +7,6 @@ public partial class DashboardView : UserControl
     public DashboardView() => InitializeComponent();
 }
 
-public partial class ProductsView : UserControl
-{
-    public ProductsView() => InitializeComponent();
-}
-
 public partial class AffiliateLinksView : UserControl
 {
     public AffiliateLinksView() => InitializeComponent();

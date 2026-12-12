@@ -1,6 +1,6 @@
-# Ma trận tích hợp · T04
+# Ma trận tích hợp · T05
 
-Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md) và [T04-REPORT.md](T04-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
+Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md) và [T05-REPORT.md](T05-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
 
 ## Google Gemini & Bảo mật thông tin xác thực
 
@@ -20,8 +20,9 @@ Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T
 | Thao tác | Trạng thái | Căn cứ và giới hạn |
 |---|---|---|
 | Màn hình cấu hình tài khoản nhập tay (`D02`), mở website chính thức và lưu ghi chú không nhạy cảm | VERIFIED | T04 §1–§2. Giữ chặt trạng thái `ManualOnly`, không đánh dấu giả là API đã kết nối. |
-| Nhập tay URL sản phẩm (Shopee, TikTok Shop, Lazada), kiểm tra định dạng & giữ trường thiếu là `null` | VERIFIED | T01 §2 (`ManualAffiliate`), `DomainValidationTests` (Core). Giao diện nhập sản phẩm thuộc T05. |
-| Chuyển đổi link affiliate, lấy tiêu đề, ảnh gốc, % và hoa hồng ước tính trên web | MANUAL ONLY | Người vận hành thao tác thủ công trên `https://vyto.muasam.pro`. |
+| Quản lý danh mục sản phẩm (`D03`: Shopee, TikTok Shop, Lazada, Other), chống trùng, ảnh cục bộ hợp lệ ≤ 5 MB & giữ trường thiếu là `null` | VERIFIED | T05 §1–§3 (`ProductService`, `LocalProductImageStorage`, `Migration 002`, QA WPF thật `v0.5.0-t05` qua khởi động lại). |
+| Quy trình nhập tay liên kết affiliate (`D04`), mở `https://vyto.muasam.pro/app/links`, bảo toàn nguyên vẹn tham số phân bổ & tính hoa hồng ước tính `decimal` | VERIFIED | T05 §1–§3 (`AffiliateLinkService`, `ManualAffiliateProvider`, khóa cứng `EligibilityStatus = Blocked` khi chưa xác nhận công khai). |
+| Chuyển đổi link affiliate, lấy tiêu đề, ảnh gốc, % và hoa hồng ước tính trên web | MANUAL ONLY | Người vận hành thao tác thủ công trên `https://vyto.muasam.pro/app/links`. |
 | API chính thức, đồng bộ click/đơn/hoa hồng/sub-ID | BLOCKED | Không có tài liệu API công khai, xác thực, hạn mức hay hợp đồng attribution. |
 | Tự động chuyển link bằng trình duyệt (Playwright) | REQUIRES PERMISSION | Chưa có xác nhận cho phép từ nhà cung cấp; cấm đọc cookie hoặc API nội bộ. |
 | Quảng bá công khai và hưởng hoa hồng từ đơn hàng bên thứ ba | BLOCKED | Chưa xác nhận điều khoản từ `vyto.muasam.pro` và sàn áp dụng. |

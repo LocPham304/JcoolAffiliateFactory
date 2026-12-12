@@ -21,27 +21,36 @@
                 <TextBlock Text="{Binding ErrorMessage}" Foreground="#FCA5A5" TextWrapping="Wrap" />
             </Border>
 
-            <!-- 4 Compact KPI Cards -->
-            <UniformGrid Columns="4" Margin="0,0,0,14">
-                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+            <!-- 5 Compact KPI Cards (Real Local Catalog + Honest Unavailable External Metrics) -->
+            <UniformGrid Columns="5" Margin="0,0,-8,14">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="KHO SẢN PHẨM" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock Text="{Binding CatalogProductsCountText}" FontSize="22" FontWeight="Bold"
+                                   Foreground="{StaticResource SuccessBrush}" Margin="0,6,0,4" />
+                        <TextBlock Text="{Binding CatalogAffiliateCoverageText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="HOA HỒNG HÔM NAY" Style="{StaticResource SectionHeadingStyle}" />
-                        <TextBlock Text="{Binding TodayCommissionText}" FontSize="18" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding TodayCommissionText}" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{StaticResource WarningBrush}" Margin="0,8,0,4" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding TodayCommissionCaption}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="LƯỢT NHẤP (CLICKS)" Style="{StaticResource SectionHeadingStyle}" />
-                        <TextBlock Text="{Binding ClickCountText}" FontSize="18" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding ClickCountText}" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{StaticResource WarningBrush}" Margin="0,8,0,4" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding ClickCountCaption}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="BÀI ĐÃ ĐĂNG" Style="{StaticResource SectionHeadingStyle}" />
                         <TextBlock Text="{Binding PublishedPostsText}" FontSize="22" FontWeight="Bold"
@@ -50,7 +59,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="CHIẾN DỊCH HOẠT ĐỘNG" Style="{StaticResource SectionHeadingStyle}" />
                         <TextBlock Text="{Binding ActiveCampaignsText}" FontSize="22" FontWeight="Bold"

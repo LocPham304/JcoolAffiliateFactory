@@ -16,11 +16,16 @@ public interface IAppRepository
     Task<IReadOnlyList<Account>> GetAccountsAsync(CancellationToken ct = default);
 
     Task UpsertProductAsync(Product product, CancellationToken ct = default);
+    Task<Product?> GetProductByIdAsync(string id, CancellationToken ct = default);
     Task<Product?> GetProductByKeyAsync(string productKey, CancellationToken ct = default);
-    Task<IReadOnlyList<Product>> GetProductsAsync(CancellationToken ct = default);
+    Task<Product?> GetProductBySourceUrlAsync(string sourceUrl, CancellationToken ct = default);
+    Task<IReadOnlyList<Product>> GetProductsAsync(bool includeArchived = false, CancellationToken ct = default);
+    Task DeleteProductAsync(string id, CancellationToken ct = default);
 
     Task UpsertAffiliateLinkAsync(AffiliateLink link, CancellationToken ct = default);
-    Task<IReadOnlyList<AffiliateLink>> GetAffiliateLinksByProductAsync(string productId, CancellationToken ct = default);
+    Task<AffiliateLink?> GetAffiliateLinkByIdAsync(string id, CancellationToken ct = default);
+    Task<IReadOnlyList<AffiliateLink>> GetAffiliateLinksByProductAsync(string productId, bool includeArchived = false, CancellationToken ct = default);
+    Task<IReadOnlyList<AffiliateLink>> GetAllAffiliateLinksAsync(bool includeArchived = false, CancellationToken ct = default);
 
     Task UpsertContentDraftAsync(ContentDraft draft, CancellationToken ct = default);
     Task<ContentDraft?> GetContentDraftByIdAsync(string id, CancellationToken ct = default);
@@ -52,6 +57,13 @@ public interface IAppRepository
 public interface ISensitiveDataRedactor
 {
     string Redact(string? input);
+}
+
+public interface IProductImageStorage
+{
+    string ImagesRootDirectory { get; }
+    Task<string> ImportLocalImageAsync(string productId, string sourceFilePath, CancellationToken ct = default);
+    void DeleteImageFile(string storedFilePath);
 }
 
 public sealed record WorkerStatusSnapshot(

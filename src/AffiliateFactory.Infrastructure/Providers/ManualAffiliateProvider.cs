@@ -6,7 +6,20 @@ namespace AffiliateFactory.Infrastructure.Providers;
 // Manual fallback while Muasam.pro official API & automation authorization remain unresolved.
 public sealed class ManualAffiliateProvider : IAffiliateProvider
 {
-    public string Name => "ManualAffiliate (vyto.muasam.pro fallback)";
+    public const string MuasamLinksUrl = "https://vyto.muasam.pro/app/links";
+
+    public string Name => "Muasam.pro (ManualOnly)";
+
+    public AffiliateProviderCapabilities Capabilities { get; } = new(
+        ProviderName: "Muasam.pro",
+        ProviderUrl: MuasamLinksUrl,
+        ManualLinkImport: true,
+        AutomaticConversion: false,
+        CommissionLookup: false,
+        ClickStatistics: false,
+        OrderStatistics: false,
+        PublicPromotionEligibility: false,
+        StatusSummary: "MANUAL ONLY · Chưa có API chính thức, chưa cho phép tự động hóa và chưa xác nhận quyền quảng bá công khai / hoa hồng bên thứ ba.");
 
     public AffiliateListing Import(AffiliateListing input) =>
         DomainValidation.ValidateAffiliateListing(input);

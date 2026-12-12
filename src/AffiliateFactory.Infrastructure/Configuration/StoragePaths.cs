@@ -5,7 +5,8 @@ public sealed record StoragePaths(
     string DatabasePath,
     string CredentialDirectory,
     string AiStateDirectory,
-    string LogDirectory)
+    string LogDirectory,
+    string ProductMediaDirectory)
 {
     public static StoragePaths CreateDefault()
     {
@@ -21,5 +22,6 @@ public sealed record StoragePaths(
         DatabasePath: Path.Combine(baseDir, "jcool.db"),
         CredentialDirectory: Path.Combine(baseDir, "credentials"),
         AiStateDirectory: Path.Combine(baseDir, "ai-state"),
-        LogDirectory: Path.Combine(baseDir, "logs"));
+        LogDirectory: Path.Combine(baseDir, "logs"),
+        ProductMediaDirectory: Path.Combine(baseDir, "media", "products"));
 }

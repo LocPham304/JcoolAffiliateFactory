@@ -199,6 +199,28 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
                 Value TEXT NULL,
                 UpdatedUtc TEXT NOT NULL
             );
+            """),
+        new(
+            "002",
+            "ProductCatalogAndAffiliateLinks",
+            """
+            ALTER TABLE Products ADD COLUMN Description TEXT NULL;
+            ALTER TABLE Products ADD COLUMN CurrentPriceVnd TEXT NULL;
+            ALTER TABLE Products ADD COLUMN OriginalPriceVnd TEXT NULL;
+            ALTER TABLE Products ADD COLUMN ShopName TEXT NULL;
+            ALTER TABLE Products ADD COLUMN Specifications TEXT NULL;
+            ALTER TABLE Products ADD COLUMN LocalImagePathsJson TEXT NULL;
+            ALTER TABLE Products ADD COLUMN MetadataSource TEXT NOT NULL DEFAULT 'OperatorManual';
+            ALTER TABLE Products ADD COLUMN LastVerifiedUtc TEXT NULL;
+            ALTER TABLE Products ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;
+            CREATE INDEX IF NOT EXISTS IX_Products_IsArchived_Category ON Products(IsArchived, Category);
+
+            ALTER TABLE AffiliateLinks ADD COLUMN ConversionMethod TEXT NOT NULL DEFAULT 'ManualImport';
+            ALTER TABLE AffiliateLinks ADD COLUMN VerificationStatus TEXT NOT NULL DEFAULT 'OperatorEntered';
+            ALTER TABLE AffiliateLinks ADD COLUMN LastVerifiedUtc TEXT NULL;
+            ALTER TABLE AffiliateLinks ADD COLUMN Notes TEXT NULL;
+            ALTER TABLE AffiliateLinks ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;
+            CREATE INDEX IF NOT EXISTS IX_AffiliateLinks_IsArchived ON AffiliateLinks(IsArchived);
             """)
     ];
 

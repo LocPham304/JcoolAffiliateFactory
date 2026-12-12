@@ -7,64 +7,243 @@
         <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
     </UserControl.Resources>
 
-    <Grid Margin="{StaticResource PagePadding}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!-- Manual Link Input Bar -->
-        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
-            <StackPanel>
-                <Grid Margin="0,0,0,8">
-                    <TextBlock Text="NHẬP LIÊN KẾT AFFILIATE THỦ CÔNG" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource WarningBadgeStyle}" HorizontalAlignment="Right">
-                        <TextBlock Text="MUASAM.PRO · MANUAL ONLY / BLOCKED" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
-                    </Border>
-                </Grid>
-                <Grid Margin="0,0,0,8">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{StaticResource PagePadding}">
+        <StackPanel>
+            <!-- Provider Capability & Eligibility Header -->
+            <Border Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,12">
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="10" />
-                        <ColumnDefinition Width="200" />
-                        <ColumnDefinition Width="10" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox Grid.Column="0" Text="{Binding UrlInput, UpdateSourceTrigger=PropertyChanged}"
-                             Tag="Dán URL sản phẩm hoặc URL đã chuyển đổi (HTTPS)..." IsEnabled="False" />
-                    <ComboBox Grid.Column="2" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" IsEnabled="False" />
-                    <Button Grid.Column="4" Content="Lưu liên kết (T04)" Style="{StaticResource PrimaryButtonStyle}"
-                            Command="{Binding SaveManualLinkPlaceholderCommand}"
-                            ToolTip="Luồng lưu liên kết affiliate thủ công thuộc T04; không tự động chuyển link khi chưa có cấp phép" />
+                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                        <WrapPanel Margin="0,0,0,4">
+                            <TextBlock Text="MUASAM.PRO · QUY TRÌNH CHUYỂN LINK THỦ CÔNG" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Border Style="{StaticResource WarningBadgeStyle}" Margin="0,0,6,0">
+                                <TextBlock Text="MANUAL ONLY" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                            </Border>
+                            <Border Style="{StaticResource ErrorBadgeStyle}">
+                                <TextBlock Text="QUẢNG BÁ CÔNG KHAI: BLOCKED" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource ErrorBrush}" />
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding CapabilitiesSummary}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Mở Muasam.pro" Style="{StaticResource SecondaryButtonStyle}"
+                            VerticalAlignment="Center" Command="{Binding OpenMuasamLinksCommand}"
+                            ToolTip="Mở trang chính thức https://vyto.muasam.pro/app/links trên trình duyệt mặc định" />
                 </Grid>
-                <TextBlock Text="Chưa xác nhận quyền quảng bá công khai và hoa hồng từ đơn hàng bên thứ ba trên vyto.muasam.pro. Không sử dụng tự động hóa trình duyệt trái phép."
-                           Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
-            </StackPanel>
-        </Border>
+            </Border>
 
-        <!-- Affiliate Links Table -->
-        <DataGrid Grid.Row="1" ItemsSource="{Binding Links}"
-                  Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Nhà cung cấp" Binding="{Binding ProviderName}" Width="140" />
-                <DataGridTextColumn Header="URL gốc" Binding="{Binding OriginalUrl}" Width="*" />
-                <DataGridTextColumn Header="URL đã chuyển" Binding="{Binding ConvertedUrl}" Width="*" />
-                <DataGridTextColumn Header="Hoa hồng %" Binding="{Binding CommissionPercent}" Width="95" />
-                <DataGridTextColumn Header="Ước tính VND" Binding="{Binding EstimatedCommissionVnd}" Width="115" />
-                <DataGridTextColumn Header="Trạng thái quyền" Binding="{Binding EligibilityStatus}" Width="125" />
-            </DataGrid.Columns>
-        </DataGrid>
+            <!-- Manual Conversion & Link Entry Form -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1.35*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-        <!-- Empty State -->
-        <Border Grid.Row="1" Style="{StaticResource EmptyStateBorderStyle}" VerticalAlignment="Top"
-                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-            <StackPanel HorizontalAlignment="Center" MaxWidth="480">
-                <Path Data="{StaticResource IconAffiliate}" Stroke="{StaticResource MutedTextBrush}"
-                      StrokeThickness="1.5" Width="30" Height="30" Stretch="Uniform" Margin="0,0,0,10" />
-                <TextBlock Text="Chưa có liên kết tiếp thị nào được lưu" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock Text="Dữ liệu liên kết affiliate (URL gốc, URL chuyển đổi, % và ước tính VND tách biệt doanh thu thật) sẽ hiển thị tại đây sau khi nhập tay."
-                           Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
-            </StackPanel>
-        </Border>
-    </Grid>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="1. Chọn sản phẩm từ kho (D03)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <ComboBox ItemsSource="{Binding CatalogProducts}" SelectedItem="{Binding SelectedProduct}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                            <Run Text="[" Foreground="{StaticResource SecondaryTextBrush}" /><Run Text="{Binding Marketplace, Mode=OneWay}" Foreground="{StaticResource PrimaryAccentBrush}" /><Run Text="] " Foreground="{StaticResource SecondaryTextBrush}" /><Run Text="{Binding Title, Mode=OneWay, TargetNullValue=(Chưa rõ tiêu đề)}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="URL sản phẩm gốc (tự điền, không cần nhập lại)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding SelectedProductOriginalUrl, Mode=OneWay}" IsReadOnly="True" Tag="Chọn sản phẩm để hiện URL gốc..." />
+                        </StackPanel>
+
+                        <Button Grid.Column="4" Content="Sao chép URL gốc" Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Bottom" Command="{Binding CopyOriginalUrlCommand}" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding SelectedProductPriceText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" Margin="0,0,0,8" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="2. Dán URL Affiliate đã chuyển đổi (giữ nguyên đầy đủ tham số phân bổ)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding ConvertedUrlInput, UpdateSourceTrigger=PropertyChanged}"
+                                     Tag="Dán chính xác link rút gọn/affiliate sau khi chuyển đổi trên vyto.muasam.pro/app/links..." />
+                        </StackPanel>
+                        <Button Grid.Column="2" Content="Dán Clipboard" Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Bottom" Command="{Binding PasteConvertedUrlCommand}" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Hoa hồng (%)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding CommissionPercentInput, UpdateSourceTrigger=PropertyChanged}" Tag="Ví dụ: 5.5" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Ước tính nhà cung cấp (VND)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding EstimatedCommissionInput, UpdateSourceTrigger=PropertyChanged}" Tag="Ví dụ: 15000" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Ghi chú (tùy chọn)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding NotesInput, UpdateSourceTrigger=PropertyChanged}" Tag="Ghi chú nguồn chuyển đổi..." />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button Content="Hủy sửa" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CancelEditCommand}"
+                                    Visibility="{Binding IsEditingLink, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" />
+                            <Button Content="{Binding SaveButtonLabel}" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveLinkCommand}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Live Decimal Commission Breakdown -->
+                    <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,8">
+                        <UniformGrid Columns="3">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="ƯỚC TÍNH GỘP (GIÁ × %)" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding GrossCommissionPreview}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="ƯỚC TÍNH NHẬP TAY TỪ NHÀ CUNG CẤP" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding ProviderEstimatePreview}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="HOA HỒNG XÁC NHẬN &amp; SỐ DƯ RÚT" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" />
+                                <TextBlock Text="Chưa khả dụng (đối soát thuộc T13 · không tự rút tiền)" FontSize="11.5" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </Border>
+
+                    <Border Style="{StaticResource ErrorStateBorderStyle}" Margin="0,8,0,0"
+                            Visibility="{Binding HasFormError, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding FormError}" Foreground="#FCA5A5" FontSize="12" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Stored Affiliate Links Filter + Actions + Table -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="155" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="Tìm liên kết theo tên sản phẩm, URL affiliate hoặc ghi chú..." />
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding EligibilityFilters}" SelectedItem="{Binding SelectedEligibilityFilter}" />
+                        <CheckBox Grid.Column="4" Content="Hiện lưu trữ" IsChecked="{Binding IncludeArchived}" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <WrapPanel Margin="0,0,0,10" Visibility="{Binding HasSelectedLink, Converter={StaticResource BoolToVis}}">
+                        <Button Content="Sao chép URL Affiliate" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CopySelectedAffiliateUrlCommand}" Margin="0,0,8,4" />
+                        <Button Content="Chỉnh sửa" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding EditSelectedLinkCommand}" Margin="0,0,8,4" />
+                        <Button Content="{Binding ArchiveLinkLabel}" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleArchiveLinkCommand}" Margin="0,0,0,4" />
+                    </WrapPanel>
+
+                    <DataGrid ItemsSource="{Binding Links}" SelectedItem="{Binding SelectedLink}"
+                              MinHeight="180" MaxHeight="340"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductTitle}" Width="1.1*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding ProductTitle}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="URL Affiliate" Binding="{Binding ConvertedUrl}" Width="1.4*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding ConvertedUrl}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="%" Binding="{Binding CommissionPercentDisplay}" Width="62">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding CommissionPercentDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Ước tính" Binding="{Binding EstimatedCommissionDisplay}" Width="88">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding EstimatedCommissionDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Công khai" Binding="{Binding EligibilityDisplay}" Width="88">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding EligibilityDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Nguồn" Binding="{Binding MethodDisplay}" Width="135">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="11.5" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="ToolTip" Value="{Binding MethodDisplay}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Border Style="{StaticResource EmptyStateBorderStyle}"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                        <StackPanel HorizontalAlignment="Center" MaxWidth="460">
+                            <Path Data="{StaticResource IconAffiliate}" Stroke="{StaticResource MutedTextBrush}"
+                                  StrokeThickness="1.5" Width="28" Height="28" Stretch="Uniform" Margin="0,0,0,10" />
+                            <TextBlock Text="Chưa có liên kết affiliate nào được lưu" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Chọn sản phẩm phía trên, sao chép URL gốc, chuyển đổi thủ công trên vyto.muasam.pro/app/links rồi dán link đã chuyển để lưu vào SQLite."
+                                       Style="{StaticResource MutedCaptionStyle}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

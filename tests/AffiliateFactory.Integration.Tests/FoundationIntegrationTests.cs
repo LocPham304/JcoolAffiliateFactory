@@ -43,7 +43,7 @@ public sealed class FoundationIntegrationTests : IDisposable
             Assert.NotNull(nav);
             Assert.NotNull(vm);
             Assert.Equal(WorkerJobState.Idle, worker.GetStatus().State);
-            Assert.Contains("ManualAffiliate", affiliate.Name);
+            Assert.Contains("ManualOnly", affiliate.Name);
 
             var snap1 = await bootstrap.InitializeAsync();
             Assert.Equal(1, snap1.StartupCount);
@@ -84,7 +84,9 @@ public sealed class FoundationIntegrationTests : IDisposable
             var bootstrap2 = host2.Services.GetRequiredService<AppBootstrapService>();
             var snap2 = await bootstrap2.InitializeAsync();
             Assert.Equal(2, snap2.StartupCount);
-            Assert.Single(snap2.AppliedMigrations);
+            Assert.Equal(2, snap2.AppliedMigrations.Count);
+            Assert.Contains("001_InitialSchema", snap2.AppliedMigrations);
+            Assert.Contains("002_ProductCatalogAndAffiliateLinks", snap2.AppliedMigrations);
             Assert.Equal(1, snap2.Summary.Products);
             Assert.Equal(1, snap2.Summary.AffiliateLinks);
             Assert.Equal(1, snap2.Summary.ContentDrafts);

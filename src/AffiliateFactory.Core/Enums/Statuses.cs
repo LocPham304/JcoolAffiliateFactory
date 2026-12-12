@@ -51,6 +51,28 @@ public enum EligibilityStatus
     Confirmed
 }
 
+public enum ConversionMethod
+{
+    ManualImport,
+    OfficialApi,
+    ApprovedAutomation
+}
+
+public enum AffiliateVerificationStatus
+{
+    OperatorEntered,
+    ProviderVerified,
+    Unverified
+}
+
+public enum ProductSortBy
+{
+    CreatedDesc,
+    PriceAsc,
+    PriceDesc,
+    EstimatedCommissionDesc
+}
+
 public enum SocialChannel
 {
     Threads,
