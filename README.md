@@ -1,14 +1,15 @@
 # Jcool Affiliate Factory
 
-Ứng dụng Windows Desktop (`.NET 10 LTS`, x64, vận hành cục bộ cho một người dùng, tiếng Việt) đang ở mốc **T03 · Desktop UI Shell & Design System** (`v0.3.0-t03`). Các nguyên mẫu kỹ thuật T00/T01 được bảo toàn trong `prototypes/`. **Chưa mở đăng bài thật lên Threads/Facebook và chưa xác nhận quyền affiliate công khai trên `vyto.muasam.pro`. T04 chưa bắt đầu.**
+Ứng dụng Windows Desktop (`.NET 10 LTS`, x64, vận hành cục bộ cho một người dùng, tiếng Việt) đang ở mốc **T04 · Account Manager & Secure Connections** (`v0.4.0-t04`). Các nguyên mẫu kỹ thuật T00/T01 được bảo toàn trong `prototypes/`. **Kết nối Gemini thật đã được kiểm chứng trên ứng dụng sản phẩm qua DPAPI; chưa mở đăng bài thật lên Threads/Facebook và chưa xác nhận quyền affiliate công khai trên `vyto.muasam.pro`. T05 chưa bắt đầu.**
 
-- **Tài liệu chính:** [Báo cáo T03](docs/T03-REPORT.md) · [Design System](design_UI/DESIGN-SYSTEM.md) · [Điều hướng & 10 màn hình](design_UI/NAVIGATION-AND-SCREENS.md) · [Báo cáo T02](docs/T02-REPORT.md) · [Thiết kế CSDL SQLite + Dapper](docs/DATABASE.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/TASKS.md)
+- **Tài liệu chính:** [Báo cáo T04](docs/T04-REPORT.md) · [Báo cáo T03](docs/T03-REPORT.md) · [Design System](design_UI/DESIGN-SYSTEM.md) · [Điều hướng & 10 màn hình](design_UI/NAVIGATION-AND-SCREENS.md) · [Báo cáo T02](docs/T02-REPORT.md) · [Thiết kế CSDL SQLite + Dapper](docs/DATABASE.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/TASKS.md)
 - **Tài liệu tích hợp & tham chiếu:** [Ma trận tích hợp](docs/INTEGRATION-MATRIX.md) · [Báo cáo T01](docs/T01-REPORT.md) · [Báo cáo T00](docs/T00-REPORT.md) · [Yêu cầu sản phẩm](docs/PRD.md) · [Đặc tả](docs/SRS.md) · [Mẫu Threads Dry Run](docs/T01-THREADS.html)
 
 ## Kiến trúc sản phẩm đã phê duyệt
 
 - **C# / .NET 10 LTS** · **WPF thuần** (`ResourceDictionary`, `ControlTemplate`, Modern Dark Control Center với Indigo accent `#6366F1`, vector `Path` icons) · **MVVM nhẹ** (`ObservableObject`, `RelayCommand`, `AsyncRelayCommand`)
-- **10 màn hình điều hướng lazy (`D01–D10`):** Tổng quan, Tài khoản, Sản phẩm, Kho Affiliate, Chiến dịch, Nội dung, Cơ hội, Doanh thu, Nhật ký, Cài đặt (phím tắt `Ctrl+1..Ctrl+0`, `Ctrl+B` thu gọn sidebar, `F5` làm mới).
+- **Account Manager (D02 & D10):** Quản lý khóa Gemini qua `PasswordBox` + DPAPI `CurrentUser`, kiểm tra kết nối & khám phá model động (ưu tiên `gemini-3.5-flash-lite`, trần `20` lượt / `50.000` token/ngày, không billing), cấu hình nhập tay `vyto.muasam.pro` (`ManualOnly`), Threads OAuth (PKCE + State) và Facebook Pages (Graph API v27.0 discovery + permission inspection + Page Token isolation + revocation).
+- **10 màn hình điều hướng lazy (`D01–D10`):** Tổng quan, Tài khoản, Sản phẩm, Kho Affiliate, Chiến dịch, Nội dung, Cơ hội, Doanh thu, Nhật ký, Cài đặt (`Ctrl+1..Ctrl+0`, `Ctrl+B`, `F5`).
 - **`Microsoft.Data.Sqlite` + `Dapper`** với migration SQL có phiên bản chạy trong transaction (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\jcool.db`, ngoài Git)
 - **`Microsoft.Extensions.Hosting` & DI** · **`Serilog`** rolling log có lọc bí mật (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\logs\`) · **Windows DPAPI `CurrentUser`** (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\credentials\credentials.dpapi`) · **`xUnit`**
 
@@ -24,8 +25,7 @@ dotnet test .\JcoolAffiliateFactory.sln -c Release --no-build
 ```
 
 - Cửa sổ mặc định `1440 × 900`, tối thiểu `1024 × 640`, hỗ trợ thu phóng Windows 100% / 125% / 150%.
-- Ứng dụng mặc định ưu tiên provider `Gemini`, model `gemini-3.5-flash-lite`, trần thử nghiệm nội bộ `20` lượt tạo và `50.000` token/ngày, không bật thanh toán trả phí và **không gọi API ngoài khi mở ứng dụng**.
-- Không tự di chuyển khóa Gemini cũ từ T00.
+- Không gọi API ngoài khi mở ứng dụng; không tự di chuyển khóa Gemini cũ từ T00.
 
 ## Chạy hồi quy các nguyên mẫu T00 & T01
 
@@ -38,4 +38,4 @@ dotnet test .\prototypes\T01.Tests -c Release -m:1 --no-restore
 
 ### Bảo vệ khóa Gemini
 
-Nếu khóa cũ đã từng xuất hiện trong hội thoại, tạo khóa mới tại [AI Studio](https://aistudio.google.com/api-keys), nhập ở ô ẩn của `T00.exe key`, kiểm tra bằng `test` và `setup`, sau đó thu hồi thủ công khóa cũ theo [hướng dẫn Google](https://ai.google.dev/gemini-api/docs/api-key#leak-response). Không dán khóa vào dòng lệnh, chat hoặc tệp cấu hình.
+Nếu khóa cũ đã từng xuất hiện trong hội thoại, nhập khóa mới trực tiếp trong màn hình **D02 — Tài khoản** của ứng dụng Desktop (ô `PasswordBox`), chạy **Kiểm tra kết nối & Tải model**, sau đó thu hồi thủ công khóa cũ tại [Google AI Studio](https://aistudio.google.com/api-keys) theo [hướng dẫn Google](https://ai.google.dev/gemini-api/docs/api-key#leak-response).

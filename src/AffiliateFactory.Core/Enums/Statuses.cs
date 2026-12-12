@@ -10,12 +10,15 @@ public enum PlatformType
 
 public enum ConnectionStatus
 {
-    NotConnected,
+    NotConfigured,
+    Configured,
+    Connecting,
     Connected,
     Expired,
-    RequiresPermission,
+    PermissionRequired,
+    ManualOnly,
     Blocked,
-    ManualOnly
+    Error
 }
 
 public enum IntegrationCapabilityStatus

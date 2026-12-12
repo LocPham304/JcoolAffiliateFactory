@@ -58,7 +58,7 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
             "SELECT * FROM Accounts ORDER BY Platform, Id;", cancellationToken: ct));
         return rows.Select(r => new Account(
             r.Id, Enum.Parse<PlatformType>(r.Platform), r.ExternalAccountId, r.DisplayName,
-            Enum.Parse<ConnectionStatus>(r.ConnectionStatus), r.CredentialKey,
+            ParseConnectionStatus(r.ConnectionStatus), r.CredentialKey,
             ParseUtc(r.TokenExpiresUtc), ParseUtc(r.LastVerifiedUtc),
             DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
             DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture))).ToArray();
@@ -524,6 +524,15 @@ public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensit
         r.RemotePostId, r.IsDryRun != 0,
         DateTimeOffset.Parse(r.AttemptedUtc, CultureInfo.InvariantCulture),
         DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+
+    private static ConnectionStatus ParseConnectionStatus(string value) => value switch
+    {
+        "NotConnected" => ConnectionStatus.NotConfigured,
+        "RequiresPermission" => ConnectionStatus.PermissionRequired,
+        _ => Enum.TryParse<ConnectionStatus>(value, ignoreCase: true, out var parsed)
+            ? parsed
+            : ConnectionStatus.NotConfigured
+    };
 
     private static string? FormatUtc(DateTimeOffset? value) => value?.ToString("O");
     private static DateTimeOffset? ParseUtc(string? value) =>

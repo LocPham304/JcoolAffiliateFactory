@@ -35,7 +35,7 @@ public sealed class AppBootstrapService(
     IAppRepository repository,
     TimeProvider clock)
 {
-    public const string CurrentAppVersion = "0.3.0-t03";
+    public const string CurrentAppVersion = "0.4.0-t04";
 
     public async Task<BootstrapSnapshot> InitializeAsync(CancellationToken ct = default)
     {
@@ -131,10 +131,10 @@ public sealed class AppBootstrapService(
 
         var defaults = new[]
         {
-            new Account("acc-gemini", PlatformType.Gemini, null, "Google Gemini (Free Tier)", ConnectionStatus.NotConnected, IntegrationStatusService.GeminiApiKeyName, null, null, now, now),
+            new Account("acc-gemini", PlatformType.Gemini, null, "Google Gemini (Free Tier)", ConnectionStatus.NotConfigured, IntegrationStatusService.GeminiApiKeyName, null, null, now, now),
             new Account("acc-muasam", PlatformType.MuasamPro, null, "vyto.muasam.pro (Nhập tay)", ConnectionStatus.ManualOnly, null, null, null, now, now),
-            new Account("acc-threads", PlatformType.Threads, null, "Threads (Chờ Meta App)", ConnectionStatus.RequiresPermission, "oauth:threads", null, null, now, now),
-            new Account("acc-facebook", PlatformType.Facebook, null, "Facebook Page (Chờ Meta App)", ConnectionStatus.RequiresPermission, "oauth:facebook", null, null, now, now)
+            new Account("acc-threads", PlatformType.Threads, null, "Threads (Chờ Meta App)", ConnectionStatus.PermissionRequired, "oauth:threads", null, null, now, now),
+            new Account("acc-facebook", PlatformType.Facebook, null, "Facebook Page (Chờ Meta App)", ConnectionStatus.PermissionRequired, "oauth:facebook", null, null, now, now)
         };
 
         foreach (var account in defaults)

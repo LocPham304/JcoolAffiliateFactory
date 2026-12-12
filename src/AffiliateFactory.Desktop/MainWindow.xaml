@@ -190,7 +190,7 @@
                                 CornerRadius="{StaticResource RadiusSmall}"
                                 Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVis}}">
                             <StackPanel>
-                                <TextBlock Text="Giai đoạn T03 · UI Shell" FontSize="11.5" FontWeight="SemiBold" />
+                                <TextBlock Text="Giai đoạn T04 · Accounts" FontSize="11.5" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding AppVersion}" FontSize="11.5" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
@@ -367,10 +367,21 @@
                         <TextBlock Text="{Binding Feedback.ActiveDialog.Title}" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Feedback.ActiveDialog.Message}" FontSize="13" Foreground="{StaticResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" Margin="0,10,0,18" />
-                        <Button Content="{Binding Feedback.ActiveDialog.ConfirmLabel}"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                HorizontalAlignment="Right"
-                                Command="{Binding DismissDialogCommand}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="{Binding Feedback.ActiveDialog.CancelLabel}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    Visibility="{Binding Feedback.ActiveDialog.HasCancel, Converter={StaticResource BoolToVis}}"
+                                    Command="{Binding DismissDialogCommand}" />
+                            <Button Content="{Binding Feedback.ActiveDialog.ConfirmLabel}"
+                                    Style="{StaticResource DestructiveButtonStyle}"
+                                    Visibility="{Binding Feedback.ActiveDialog.IsDestructive, Converter={StaticResource BoolToVis}}"
+                                    Command="{Binding ConfirmDialogCommand}" />
+                            <Button Content="{Binding Feedback.ActiveDialog.ConfirmLabel}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Visibility="{Binding Feedback.ActiveDialog.IsDestructive, Converter={StaticResource InverseBoolToVis}}"
+                                    Command="{Binding ConfirmDialogCommand}" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </Grid>

@@ -3,13 +3,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Margin="{StaticResource PagePadding}">
         <TabControl>
-            <!-- Tab 1: AI Provider Configuration Layout -->
+            <!-- Tab 1: AI Provider Summary (delegates credential entry to D02 to avoid duplication) -->
             <TabItem Header="Nhà cung cấp AI">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel MaxWidth="820" HorizontalAlignment="Left">
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="CẤU HÌNH GEMINI MẶC ĐỊNH" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,12" />
+                                <Grid Margin="0,0,0,12">
+                                    <TextBlock Text="TỔNG QUAN CẤU HÌNH GEMINI" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                                    <Border Style="{StaticResource AccentBadgeStyle}" HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding GeminiStatusLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="#C7D2FE" />
+                                    </Border>
+                                </Grid>
 
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
@@ -25,7 +30,7 @@
                                         <ColumnDefinition Width="200" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Model ưu tiên ban đầu" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="0" Text="Model đang cấu hình" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="1" Text="{Binding PreferredModel}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource PrimaryAccentBrush}" />
                                 </Grid>
 
@@ -38,7 +43,16 @@
                                     <TextBlock Grid.Column="1" Text="{Binding QuotaSummary}" TextWrapping="Wrap" />
                                 </Grid>
 
-                                <Grid Margin="0,0,0,14">
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Xác minh kết nối gần nhất" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GeminiLastVerified}" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="200" />
                                         <ColumnDefinition Width="*" />
@@ -47,22 +61,25 @@
                                     <TextBlock Grid.Column="1" Text="{Binding KeyStatus}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" />
                                 </Grid>
 
-                                <Border Style="{StaticResource ElevatedCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="Khóa Google AI Studio (mã hóa DPAPI CurrentUser · mở ở T04)" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="10" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <PasswordBox Grid.Column="0" IsEnabled="False" ToolTip="Quy trình nhập/thay thế khóa Gemini trên UI thuộc T04" />
-                                            <Button Grid.Column="2" Content="Lưu khóa an toàn (T04)" Style="{StaticResource PrimaryButtonStyle}"
-                                                    Command="{Binding SaveKeyPlaceholderCommand}"
-                                                    ToolTip="Quy trình quản lý khóa Gemini thuộc giai đoạn T04" />
-                                        </Grid>
-                                    </StackPanel>
+                                <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,4,0,14">
+                                    <TextBlock Text="{Binding GeminiUsageSummary}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5"
+                                               Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" />
                                 </Border>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="Quản lý khóa API, kiểm tra kết nối và tải model động được tập trung tại màn hình D02 Tài khoản để tránh trùng lặp."
+                                               Style="{StaticResource MutedCaptionStyle}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    <Button Grid.Column="1"
+                                            Content="Mở D02 · Quản lý tài khoản &amp; khóa"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding OpenAccountsManagerCommand}" />
+                                </Grid>
                             </StackPanel>
                         </Border>
                     </StackPanel>

@@ -35,6 +35,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         AppBootstrapService bootstrapService,
         IAppRepository repository,
         IntegrationStatusService integrationStatusService,
+        AccountManagerService accountManagerService,
         IWorkerCoordinator workerCoordinator,
         IShellFeedbackService feedback,
         ILogger<DashboardViewModel> logger)
@@ -61,6 +62,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         StopWorkerCommand = new AsyncRelayCommand(StopWorkerAsync, () => IsWorkerRunning, HandleActionError);
 
         this.workerCoordinator.StatusChanged += OnWorkerStatusChanged;
+        accountManagerService.AccountsChanged += (_, _) => _ = RefreshAsync();
         ApplyWorkerSnapshot(this.workerCoordinator.GetStatus());
     }
 
@@ -121,7 +123,7 @@ public sealed class DashboardViewModel : PageViewModelBase
         ActiveCampaignsCaption = "Chưa kích hoạt · Bộ lập lịch chiến dịch thuộc T05+";
 
         IntegrationStatuses.Clear();
-        foreach (var item in integrationStatusService.GetCurrentStatuses())
+        foreach (var item in await integrationStatusService.GetCurrentStatusesAsync(ct))
             IntegrationStatuses.Add(item);
 
         var logs = await repository.GetRecentActivityLogsAsync(8, ct);

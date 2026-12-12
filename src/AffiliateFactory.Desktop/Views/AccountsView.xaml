@@ -3,73 +3,423 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
     <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
         <conv:StatusSeverityBrushConverter x:Key="SeverityFg" />
         <conv:StatusSeverityBrushConverter x:Key="SeverityBg" IsBackground="True" />
+
+        <Style x:Key="ProviderSelectorButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource CardSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSubtle}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{StaticResource RadiusMedium}"
+                                Padding="12,10">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource ElevatedSurfaceBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BorderBrushStrong}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Selected">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PrimaryAccentSubtleBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{StaticResource PagePadding}">
         <StackPanel>
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Path Grid.Column="0" Data="{StaticResource IconShield}" Stroke="{StaticResource PrimaryAccentBrush}"
-                          StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" Margin="0,2,12,0" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="Nguyên tắc bảo mật thông tin xác thực" FontSize="13" FontWeight="SemiBold" />
-                        <TextBlock Text="Khóa API và OAuth token chỉ được mã hóa cục bộ bằng Windows DPAPI CurrentUser ngoài Git. Không tự động di chuyển khóa cũ từ T00 và không gọi API ngoài khi mở ứng dụng."
-                                   Style="{StaticResource MutedCaptionStyle}" Margin="0,3,0,0" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <ItemsControl ItemsSource="{Binding Providers}">
+            <!-- Top 4 Provider Cards -->
+            <ItemsControl ItemsSource="{Binding ProviderCards}" Margin="0,0,-10,14">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Columns="2" />
+                        <UniformGrid Columns="4" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,12,12">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-
-                                <Grid Grid.Row="0" Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                        <TextBlock Text="{Binding PlatformName}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding DisplayName}" FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="8,3"
-                                            Background="{Binding Severity, Converter={StaticResource SeverityBg}}">
-                                        <TextBlock Text="{Binding StatusBadge}" FontSize="10.5" FontWeight="SemiBold"
-                                                   Foreground="{Binding Severity, Converter={StaticResource SeverityFg}}" />
-                                    </Border>
-                                </Grid>
-
-                                <TextBlock Grid.Row="1" Text="{Binding ConfigurationNote}" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,14" />
-
-                                <StackPanel Grid.Row="2" Orientation="Horizontal">
-                                    <Button Content="{Binding ActionLabel}"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Command="{Binding DataContext.ConfigurePlaceholderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            ToolTip="Tác vụ nhập khóa và OAuth thuộc giai đoạn T04" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                        <Button Style="{StaticResource ProviderSelectorButtonStyle}"
+                                AutomationProperties.AutomationId="{Binding Platform}"
+                                Tag="{Binding SelectedTag}"
+                                Command="{Binding SelectCommand}"
+                                Margin="0,0,10,0"
+                                ToolTip="{Binding CapabilitiesSummary}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" Margin="0,0,0,5" />
+                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" Margin="0,0,0,6"
+                                        Background="{Binding Severity, Converter={StaticResource SeverityBg}}">
+                                    <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="SemiBold"
+                                               Foreground="{Binding Severity, Converter={StaticResource SeverityFg}}" />
+                                </Border>
+                                <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{StaticResource PrimaryTextBrush}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+                                <TextBlock Text="{Binding LastVerifiedText}" FontSize="11" Foreground="{StaticResource MutedTextBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- Active Network Operation Loading + Cancel Bar -->
+            <Border Style="{StaticResource LoadingStateBorderStyle}" Margin="0,0,0,12"
+                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <TextBlock Text="{Binding BusyMessage}" VerticalAlignment="Center" FontSize="12.5" />
+                    <Button Content="Hủy" Style="{StaticResource DestructiveButtonStyle}" HorizontalAlignment="Right"
+                            Padding="10,4" Command="{Binding CancelOperationCommand}" />
+                </Grid>
+            </Border>
+
+            <!-- Success / Error Feedback Banners -->
+            <Border Background="{StaticResource SuccessSubtleBrush}" BorderBrush="{StaticResource SuccessBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" Padding="12,9" Margin="0,0,0,12"
+                    Visibility="{Binding HasPanelSuccess, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding PanelSuccessMessage}" Foreground="#86EFAC" TextWrapping="Wrap" FontSize="12.5" />
+            </Border>
+
+            <Border Style="{StaticResource ErrorStateBorderStyle}" Margin="0,0,0,12"
+                    Visibility="{Binding HasPanelError, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding PanelErrorMessage}" Foreground="#FCA5A5" TextWrapping="Wrap" FontSize="12.5" />
+            </Border>
+
+            <!-- PANEL 1: GOOGLE GEMINI -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsGeminiSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <TextBlock Text="Google Gemini · Cấu hình API Key &amp; Hạn mức Free Tier" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding GeminiLastVerifiedText}" Style="{StaticResource MutedCaptionStyle}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <Border Grid.Column="1" CornerRadius="4" Padding="9,4" VerticalAlignment="Top"
+                                Background="{Binding GeminiStatusSeverity, Converter={StaticResource SeverityBg}}">
+                            <TextBlock Text="{Binding GeminiStatusLabel}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{Binding GeminiStatusSeverity, Converter={StaticResource SeverityFg}}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Secure PasswordBox Key Entry -->
+                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="KHÓA GOOGLE AI STUDIO (MÃ HÓA WINDOWS DPAPI CURRENTUSER)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding GeminiKeyStoredText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" Margin="0,0,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="GeminiApiKeyBox" Grid.Column="0"
+                                             AutomationProperties.AutomationId="GeminiApiKeyBox"
+                                             ToolTip="Nhập khóa thay thế từ Google AI Studio (không lưu dạng rõ, không ghi log)" />
+                                <Button Grid.Column="2" Content="{Binding GeminiKeyActionLabel}" Style="{StaticResource PrimaryButtonStyle}"
+                                        Click="OnSaveGeminiKeyClick" />
+                                <Button Grid.Column="4" Content="Xóa khóa" Style="{StaticResource DestructiveButtonStyle}"
+                                        Command="{Binding RequestRemoveGeminiKeyCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Dynamic Model Discovery & Limits -->
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource ElevatedCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="MODEL &amp; KIỂM TRA KẾT NỐI ĐỘNG" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0" ItemsSource="{Binding GeminiModels}" SelectedItem="{Binding GeminiSelectedModel}" />
+                                    <Button Grid.Column="2" Content="Kiểm tra kết nối &amp; Tải model" Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding TestGeminiConnectionCommand}" />
+                                </Grid>
+                                <TextBlock Text="Ưu tiên chọn gemini-3.5-flash-lite chỉ khi model khả dụng với khóa hiện tại. Kết nối API thành công không tự chứng minh gói Free Tier."
+                                           Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource ElevatedCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="GIỚI HẠN THỬ NGHIỆM NỘI BỘ (KHÔNG BILLING)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Lượt tạo / ngày" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding GeminiDailyCallLimitText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Token / ngày" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding GeminiDailyTokenLimitText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+                                <CheckBox IsChecked="{Binding GeminiFreeTierConfirmed}" Margin="0,2,0,0">
+                                    <TextBlock Text="Đã kiểm tra đúng dự án Free Tier trên AI Studio (không bật thanh toán)"
+                                               FontSize="12" TextWrapping="Wrap" />
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Usage & Save Row -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource ElevatedCardStyle}" Margin="0,0,12,0" Padding="12,8">
+                            <TextBlock Text="{Binding GeminiUsageSummary}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5"
+                                       Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </Border>
+                        <Button Grid.Column="1" Content="Lưu cấu hình Gemini" Style="{StaticResource PrimaryButtonStyle}"
+                                Command="{Binding SaveGeminiSettingsCommand}" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- PANEL 2: MUASAM.PRO -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsMuasamSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Muasam.pro · Quy trình nhập tay được phê duyệt" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding MuasamProviderUrl}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                       Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Mở trang vyto.muasam.pro" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding OpenMuasamWebsiteCommand}" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <UniformGrid Columns="2" Margin="0,0,0,12">
+                        <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="QUYỀN AFFILIATE CÔNG KHAI &amp; HOA HỒNG BÊN THỨ BA" Style="{StaticResource SectionHeadingStyle}" />
+                                <TextBlock Text="{Binding MuasamEligibilityText}" Foreground="{StaticResource ErrorBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource ElevatedCardStyle}" Margin="6,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="ỦY QUYỀN TỰ ĐỘNG HÓA / API CHÍNH THỨC" Style="{StaticResource SectionHeadingStyle}" />
+                                <TextBlock Text="{Binding MuasamAutomationText}" Foreground="{StaticResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <CheckBox Content="Sử dụng quy trình nhập tay đã phê duyệt (ManualAffiliate · chuyển đổi link &amp; nhập sản phẩm thuộc T05)"
+                                      IsChecked="{Binding MuasamManualEnabled}" Margin="0,0,0,10" />
+                            <TextBlock Text="Ghi chú vận hành không nhạy cảm (không lưu mật khẩu hay cookie)" FontSize="11.5"
+                                       Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding MuasamNotes, UpdateSourceTrigger=PropertyChanged}"
+                                     Tag="Ví dụ: Đang chờ phản hồi xác nhận điều khoản affiliate công khai từ nhà cung cấp..." />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid>
+                        <TextBlock Text="Lưu cấu hình nhập tay không đánh dấu là kết nối API đã xác thực; trạng thái luôn giữ là ManualOnly."
+                                   Style="{StaticResource MutedCaptionStyle}" VerticalAlignment="Center" />
+                        <Button Content="Lưu cấu hình nhập tay" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right"
+                                Command="{Binding SaveMuasamSettingsCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- PANEL 3: THREADS -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsThreadsSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Threads · Official Threads API OAuth (PKCE + State)" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ThreadsAccountSummary}" FontSize="12" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding ThreadsLastVerifiedText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                        </StackPanel>
+                        <Border Grid.Column="1" CornerRadius="4" Padding="9,4" VerticalAlignment="Top"
+                                Background="{Binding ThreadsStatusSeverity, Converter={StaticResource SeverityBg}}">
+                            <TextBlock Text="{Binding ThreadsStatusLabel}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{Binding ThreadsStatusSeverity, Converter={StaticResource SeverityFg}}" />
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="HƯỚNG DẪN THIẾT LẬP META APP (KHI CHƯA CÓ QUYỀN)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,4" />
+                            <TextBlock Text="1. Tạo Meta App (use case Access the Threads API), thêm quyền threads_basic &amp; threads_content_publish. 2. Cấu hình Redirect Callback URL (HTTPS) và chấp nhận lời mời Threads Tester. 3. T04 chỉ xác thực OAuth và kiểm tra danh tính, không đăng bài."
+                                       Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Threads App ID (số)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding ThreadsAppId, UpdateSourceTrigger=PropertyChanged}" Tag="Ví dụ: 1234567890" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Redirect URI (HTTPS)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding ThreadsRedirectUri, UpdateSourceTrigger=PropertyChanged}" Tag="https://domain-cua-ban/threads/callback" />
+                        </StackPanel>
+                        <Button Grid.Column="4" Content="Tạo URL OAuth" Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Bottom" Command="{Binding BeginThreadsOAuthCommand}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,10"
+                            Visibility="{Binding HasThreadsAuthUrl, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding ThreadsAuthorizationUrl, Mode=OneWay}" IsReadOnly="True" FontSize="11.5" />
+                            <Button Grid.Column="2" Content="Mở trình duyệt" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding OpenThreadsAuthUrlCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="URL Callback sau đăng nhập (ẩn, không lưu)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <PasswordBox x:Name="ThreadsCallbackBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Threads App Secret (ẩn, không lưu)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <PasswordBox x:Name="ThreadsSecretBox" />
+                        </StackPanel>
+                        <Button Grid.Column="4" Content="Hoàn tất OAuth" Style="{StaticResource PrimaryButtonStyle}"
+                                VerticalAlignment="Bottom" Click="OnCompleteThreadsOAuthClick" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Kiểm tra kết nối" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyThreadsCommand}" Margin="0,0,8,0" />
+                        <Button Content="Ngắt kết nối" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectThreadsCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- PANEL 4: FACEBOOK PAGES -->
+            <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsFacebookSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Facebook Pages · Meta Graph API v27.0 (Chỉ Page được quản lý)" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding FacebookAccountSummary}" FontSize="12" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding FacebookLastVerifiedText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                        </StackPanel>
+                        <Border Grid.Column="1" CornerRadius="4" Padding="9,4" VerticalAlignment="Top"
+                                Background="{Binding FacebookStatusSeverity, Converter={StaticResource SeverityBg}}">
+                            <TextBlock Text="{Binding FacebookStatusLabel}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{Binding FacebookStatusSeverity, Converter={StaticResource SeverityFg}}" />
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="PHẠM VI HỖ TRỢ &amp; HƯỚNG DẪN THIẾT LẬP" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,4" />
+                            <TextBlock Text="Cấp quyền pages_show_list, pages_read_engagement, pages_manage_posts cho tài khoản quản trị Page thử có tác vụ CREATE_CONTENT trên Meta Graph API Explorer. Trang cá nhân và Group bất kỳ là UNSUPPORTED. User Token chỉ dùng trong bộ nhớ để khám phá Page và không bao giờ lưu xuống ổ đĩa."
+                                       Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="User Access Token ngắn hạn từ Meta OAuth / Graph API Explorer (ẩn, không lưu)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <PasswordBox x:Name="FacebookUserTokenBox" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Content="Khám phá Page &amp; Quyền" Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Bottom" Click="OnDiscoverFacebookPagesClick" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding FacebookPermissionsSummary}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" Margin="0,0,0,10" />
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Facebook Page được ủy quyền" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <ComboBox ItemsSource="{Binding DiscoveredFacebookPages}" SelectedItem="{Binding SelectedFacebookPage}" DisplayMemberPath="Name" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Hạn token (phút ≤ 60)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
+                            <TextBox Text="{Binding FacebookTokenMinutesText, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <Button Grid.Column="4" Content="Lưu Page Token" Style="{StaticResource PrimaryButtonStyle}"
+                                VerticalAlignment="Bottom" Command="{Binding ConnectFacebookPageCommand}" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Kiểm tra kết nối Page" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyFacebookCommand}" Margin="0,0,8,0" />
+                        <Button Content="Ngắt kết nối &amp; Thu hồi" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectFacebookCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

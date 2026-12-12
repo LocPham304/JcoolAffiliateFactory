@@ -83,12 +83,13 @@ public sealed class ShellAndNavigationTests : IDisposable
         Assert.Contains(dashboard.IntegrationStatuses, s => s.Component.Contains("Threads") && s.Status == IntegrationCapabilityStatus.RequiresPermission);
         Assert.Contains(dashboard.IntegrationStatuses, s => s.Component.Contains("Facebook") && s.Status == IntegrationCapabilityStatus.RequiresPermission);
 
-        // D02 Accounts: disabled config placeholders
+        // D02 Accounts: all 4 provider cards loaded, Test Gemini disabled until key saved
         nav.NavigateTo(NavigationSection.Accounts);
         var accounts = Assert.IsType<AccountsViewModel>(nav.CurrentViewModel);
         await accounts.EnsureLoadedAsync();
-        Assert.Equal(4, accounts.Providers.Count);
-        Assert.False(accounts.ConfigurePlaceholderCommand.CanExecute(null));
+        Assert.Equal(4, accounts.ProviderCards.Count);
+        Assert.False(accounts.TestGeminiConnectionCommand.CanExecute(null));
+        Assert.False(accounts.RequestRemoveGeminiKeyCommand.CanExecute(null));
 
         // D05 Campaigns & D08 Revenue: disabled future actions
         nav.NavigateTo(NavigationSection.Campaigns);
@@ -109,11 +110,11 @@ public sealed class ShellAndNavigationTests : IDisposable
         logs.SelectedLevel = "Information";
         Assert.False(logs.IsEmpty);
 
-        // D10 Settings: disabled key save placeholder, working Dialog/Toast preview
+        // D10 Settings: delegates credential management to D02, working Dialog/Toast preview
         nav.NavigateTo(NavigationSection.Settings);
         var settings = Assert.IsType<SettingsViewModel>(nav.CurrentViewModel);
         await settings.EnsureLoadedAsync();
-        Assert.False(settings.SaveKeyPlaceholderCommand.CanExecute(null));
+        Assert.True(settings.OpenAccountsManagerCommand.CanExecute(null));
         settings.PreviewToastCommand.Execute(null);
         Assert.True(mainVm.Feedback.HasActiveToast);
         mainVm.DismissToastCommand.Execute(null);

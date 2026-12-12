@@ -5,12 +5,22 @@ namespace AffiliateFactory.Desktop.ViewModels;
 
 public sealed record ToastNotification(string Title, string Message, string Severity);
 
-public sealed record DialogRequest(string Title, string Message, string ConfirmLabel);
+public sealed record DialogRequest(
+    string Title,
+    string Message,
+    string ConfirmLabel,
+    string? CancelLabel = null,
+    bool IsDestructive = false,
+    Func<Task>? OnConfirmAsync = null)
+{
+    public bool HasCancel => !string.IsNullOrWhiteSpace(CancelLabel);
+}
 
 public interface IShellFeedbackService
 {
     void ShowToast(string title, string message, string severity = "Info");
     void ShowDialog(string title, string message, string confirmLabel = "Đã hiểu");
+    void ShowConfirmation(string title, string message, string confirmLabel, Func<Task> onConfirmAsync, bool isDestructive = true);
 }
 
 public abstract class PageViewModelBase(NavigationDescriptor descriptor) : ObservableObject

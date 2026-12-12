@@ -7,71 +7,6 @@ using AffiliateFactory.Desktop.Navigation;
 
 namespace AffiliateFactory.Desktop.ViewModels;
 
-public sealed record AccountProviderCard(
-    string PlatformName,
-    string DisplayName,
-    string StatusBadge,
-    string Severity,
-    string ConfigurationNote,
-    string ActionLabel);
-
-public sealed class AccountsViewModel : PageViewModelBase
-{
-    private readonly IAppRepository repository;
-    private readonly IntegrationStatusService integrationStatusService;
-
-    public AccountsViewModel(IAppRepository repository, IntegrationStatusService integrationStatusService)
-        : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Accounts))
-    {
-        this.repository = repository;
-        this.integrationStatusService = integrationStatusService;
-        Providers = [];
-        ConfigurePlaceholderCommand = new RelayCommand(() => { }, () => false);
-    }
-
-    public ObservableCollection<AccountProviderCard> Providers { get; }
-    public RelayCommand ConfigurePlaceholderCommand { get; }
-
-    protected override async Task LoadCoreAsync(CancellationToken ct)
-    {
-        var accounts = await repository.GetAccountsAsync(ct);
-        var statuses = integrationStatusService.GetCurrentStatuses();
-
-        Providers.Clear();
-        Providers.Add(new AccountProviderCard(
-            "Google Gemini (IAIProvider)",
-            accounts.FirstOrDefault(a => a.Id == "acc-gemini")?.DisplayName ?? "Google Gemini (Free Tier)",
-            statuses[0].StatusLabel,
-            "Warning",
-            "Yêu cầu cấu hình khóa thay thế và xác minh model Free Tier (gemini-3.5-flash-lite, trần 20 lượt / 50.000 token/ngày). Không tự di chuyển khóa cũ từ T00.",
-            "Cấu hình khóa API (T04)"));
-
-        Providers.Add(new AccountProviderCard(
-            "Muasam.pro (vyto.muasam.pro)",
-            accounts.FirstOrDefault(a => a.Id == "acc-muasam")?.DisplayName ?? "vyto.muasam.pro (Nhập tay)",
-            "MANUAL ONLY / BLOCKED",
-            "Warning",
-            "Chưa có API chính thức, chưa được cấp phép tự động hóa Playwright và chưa xác nhận quyền hoa hồng bên thứ ba. Giữ quy trình nhập tay.",
-            "Chế độ nhập tay"));
-
-        Providers.Add(new AccountProviderCard(
-            "Threads (Official Threads API)",
-            accounts.FirstOrDefault(a => a.Id == "acc-threads")?.DisplayName ?? "Threads (Chờ Meta App)",
-            "REQUIRES PERMISSION",
-            "Error",
-            "Cần Meta Developer App, Redirect HTTPS hợp lệ và tài khoản Threads Tester (threads_basic, threads_content_publish) để xác thực OAuth thật.",
-            "Kết nối OAuth (T04)"));
-
-        Providers.Add(new AccountProviderCard(
-            "Facebook Pages (Graph API v27.0)",
-            accounts.FirstOrDefault(a => a.Id == "acc-facebook")?.DisplayName ?? "Facebook Page (Chờ Meta App)",
-            "REQUIRES PERMISSION",
-            "Error",
-            "Chỉ hỗ trợ Facebook Page được quản lý có tác vụ CREATE_CONTENT (pages_show_list, pages_read_engagement, pages_manage_posts). Không hỗ trợ trang cá nhân/Group.",
-            "Chọn Page quản lý (T04)"));
-    }
-}
-
 public sealed class ProductsViewModel : PageViewModelBase
 {
     private readonly IAppRepository repository;
@@ -373,13 +308,17 @@ public sealed class ActivityLogsViewModel : PageViewModelBase
 public sealed class SettingsViewModel : PageViewModelBase
 {
     private readonly AppBootstrapService bootstrapService;
-    private readonly ICredentialStore credentialStore;
+    private readonly AccountManagerService accountManager;
+    private readonly INavigationService navigationService;
     private readonly IShellFeedbackService feedback;
 
     private string aiProviderName = "Google Gemini (IAIProvider)";
     private string preferredModel = "gemini-3.5-flash-lite";
     private string quotaSummary = "20 lượt tạo / 50.000 token mỗi ngày Pacific · Không bật billing";
     private string keyStatus = "Chưa có khóa cục bộ trong kho sản phẩm";
+    private string geminiStatusLabel = "CHƯA CẤU HÌNH";
+    private string geminiLastVerified = "Chưa xác minh kết nối trực tuyến";
+    private string geminiUsageSummary = "Ngày PT: 0 HTTP · 0 lượt tạo · 0 token";
     private string storageSummary =
         @"SQLite: %LOCALAPPDATA%\JcoolAffiliateFactory\App\jcool.db
 DPAPI: %LOCALAPPDATA%\JcoolAffiliateFactory\App\credentials\credentials.dpapi
@@ -392,28 +331,37 @@ Logs: %LOCALAPPDATA%\JcoolAffiliateFactory\App\logs\app-.log";
 
     public SettingsViewModel(
         AppBootstrapService bootstrapService,
-        ICredentialStore credentialStore,
+        AccountManagerService accountManager,
+        INavigationService navigationService,
         IShellFeedbackService feedback)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Settings))
     {
         this.bootstrapService = bootstrapService;
-        this.credentialStore = credentialStore;
+        this.accountManager = accountManager;
+        this.navigationService = navigationService;
         this.feedback = feedback;
 
-        SaveKeyPlaceholderCommand = new RelayCommand(() => { }, () => false);
+        OpenAccountsManagerCommand = new RelayCommand(() =>
+        {
+            this.navigationService.NavigateTo(NavigationSection.Accounts);
+            if (this.navigationService.CurrentViewModel is AccountsViewModel accountsVm)
+                accountsVm.SelectedPlatform = Core.Enums.PlatformType.Gemini;
+        });
         PreviewDialogCommand = new RelayCommand(() =>
             this.feedback.ShowDialog(
-                "Hộp thoại hệ thống (Design System T03)",
-                "Các thao tác quản lý khóa API, OAuth thật và tự động hóa chiến dịch đang bị khóa an toàn theo phạm vi T03 và sẽ được triển khai ở các giai đoạn tiếp theo.",
+                "Hộp thoại hệ thống (Design System)",
+                "Các thao tác quản lý tài khoản và khóa bí mật được tập trung tại màn hình D02 Tài khoản để tránh trùng lặp cấu hình.",
                 "Đóng"));
         PreviewToastCommand = new RelayCommand(() =>
             this.feedback.ShowToast(
                 "Thông báo hệ thống",
-                "Mẫu Toast Notification của Design System T03 đang hoạt động bình thường.",
+                "Mẫu Toast Notification đang hoạt động bình thường.",
                 "Info"));
+
+        this.accountManager.AccountsChanged += (_, _) => _ = RefreshAsync();
     }
 
-    public RelayCommand SaveKeyPlaceholderCommand { get; }
+    public RelayCommand OpenAccountsManagerCommand { get; }
     public RelayCommand PreviewDialogCommand { get; }
     public RelayCommand PreviewToastCommand { get; }
 
@@ -421,6 +369,9 @@ Logs: %LOCALAPPDATA%\JcoolAffiliateFactory\App\logs\app-.log";
     public string PreferredModel { get => preferredModel; private set => SetProperty(ref preferredModel, value); }
     public string QuotaSummary { get => quotaSummary; private set => SetProperty(ref quotaSummary, value); }
     public string KeyStatus { get => keyStatus; private set => SetProperty(ref keyStatus, value); }
+    public string GeminiStatusLabel { get => geminiStatusLabel; private set => SetProperty(ref geminiStatusLabel, value); }
+    public string GeminiLastVerified { get => geminiLastVerified; private set => SetProperty(ref geminiLastVerified, value); }
+    public string GeminiUsageSummary { get => geminiUsageSummary; private set => SetProperty(ref geminiUsageSummary, value); }
     public string StorageSummary { get => storageSummary; private set => SetProperty(ref storageSummary, value); }
     public string MigrationsSummary { get => migrationsSummary; private set => SetProperty(ref migrationsSummary, value); }
     public string TableCountsSummary { get => tableCountsSummary; private set => SetProperty(ref tableCountsSummary, value); }
@@ -431,11 +382,20 @@ Logs: %LOCALAPPDATA%\JcoolAffiliateFactory\App\logs\app-.log";
     protected override async Task LoadCoreAsync(CancellationToken ct)
     {
         var snapshot = await bootstrapService.ReadSnapshotAsync(ct);
-        PreferredModel = snapshot.PreferredModel;
-        QuotaSummary = $"{snapshot.DailyCallLimit} lượt tạo / {snapshot.DailyTokenLimit:N0} token mỗi ngày Pacific · Không bật billing";
-        KeyStatus = credentialStore.HasSecret(IntegrationStatusService.GeminiApiKeyName)
-            ? "Đã lưu khóa mã hóa DPAPI CurrentUser cục bộ"
+        var gemini = await accountManager.GetGeminiSnapshotAsync(ct);
+
+        PreferredModel = gemini.SelectedModel;
+        QuotaSummary = $"{gemini.DailyCallLimit} lượt tạo / {gemini.DailyTokenLimit:N0} token mỗi ngày Pacific · Không bật billing";
+        GeminiStatusLabel = ProviderCardViewModel.FormatStatus(gemini.Status);
+        KeyStatus = gemini.HasApiKey
+            ? "Đã lưu khóa mã hóa DPAPI CurrentUser cục bộ (không hiển thị dạng rõ)"
             : "Chưa nhập khóa sản phẩm mới (không tự di chuyển khóa T00 cũ)";
+        GeminiLastVerified = gemini.LastVerifiedUtc is { } dt
+            ? $"{dt:yyyy-MM-dd HH:mm:ss} UTC"
+            : "Chưa xác minh trực tuyến";
+        GeminiUsageSummary =
+            $"Ngày PT ({gemini.TodayUsage.Date}): HTTP {gemini.TodayUsage.Requests} · Tạo {gemini.TodayUsage.Generations}/{gemini.DailyCallLimit} · Token {gemini.TodayUsage.Total:N0}/{gemini.DailyTokenLimit:N0} · Cache hit {gemini.TodayUsage.Hits}";
+
         MigrationsSummary = string.Join(", ", snapshot.AppliedMigrations);
         var s = snapshot.Summary;
         TableCountsSummary =

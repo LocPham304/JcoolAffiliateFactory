@@ -37,9 +37,12 @@ public static class DependencyInjection
         services.AddSingleton<IOpportunitySource, LocalOpportunitySource>();
         services.AddSingleton<ThreadsClient>(sp => new ThreadsClient(sp.GetRequiredService<ICredentialStore>(), null, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FacebookClient>(sp => new FacebookClient(sp.GetRequiredService<ICredentialStore>()));
+        services.AddSingleton<IThreadsAccountAdapter>(sp => sp.GetRequiredService<ThreadsClient>());
+        services.AddSingleton<IFacebookAccountAdapter>(sp => sp.GetRequiredService<FacebookClient>());
         services.AddSingleton<ISocialPublisher>(sp => sp.GetRequiredService<ThreadsClient>());
         services.AddSingleton<ISocialPublisher>(sp => sp.GetRequiredService<FacebookClient>());
 
+        services.AddSingleton<AccountManagerService>();
         services.AddSingleton<PublishingService>();
         services.AddSingleton<DraftReviewService>();
         services.AddSingleton<IntegrationStatusService>();

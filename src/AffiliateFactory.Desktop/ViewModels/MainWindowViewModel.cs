@@ -67,6 +67,9 @@ public sealed class ShellFeedbackHub : ObservableObject, IShellFeedbackService
     public void ShowDialog(string title, string message, string confirmLabel = "Đã hiểu") =>
         ActiveDialog = new DialogRequest(title, message, confirmLabel);
 
+    public void ShowConfirmation(string title, string message, string confirmLabel, Func<Task> onConfirmAsync, bool isDestructive = true) =>
+        ActiveDialog = new DialogRequest(title, message, confirmLabel, "Hủy", isDestructive, onConfirmAsync);
+
     public void DismissDialog() => ActiveDialog = null;
 }
 
@@ -98,6 +101,7 @@ public sealed class MainWindowViewModel : ObservableObject
         RefreshCurrentPageCommand = new AsyncRelayCommand(RefreshCurrentPageAsync);
         DismissToastCommand = new RelayCommand(() => this.feedbackHub.DismissToast());
         DismissDialogCommand = new RelayCommand(() => this.feedbackHub.DismissDialog());
+        ConfirmDialogCommand = new AsyncRelayCommand(ConfirmDialogAsync);
 
         NavigateD01Command = new RelayCommand(() => NavigateTo(NavigationSection.Dashboard));
         NavigateD02Command = new RelayCommand(() => NavigateTo(NavigationSection.Accounts));
@@ -145,6 +149,7 @@ public sealed class MainWindowViewModel : ObservableObject
     public AsyncRelayCommand RefreshCurrentPageCommand { get; }
     public RelayCommand DismissToastCommand { get; }
     public RelayCommand DismissDialogCommand { get; }
+    public AsyncRelayCommand ConfirmDialogCommand { get; }
 
     public RelayCommand NavigateD01Command { get; }
     public RelayCommand NavigateD02Command { get; }
@@ -185,6 +190,14 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         if (CurrentViewModel is PageViewModelBase page)
             await page.RefreshAsync();
+    }
+
+    private async Task ConfirmDialogAsync()
+    {
+        var dialog = feedbackHub.ActiveDialog;
+        feedbackHub.DismissDialog();
+        if (dialog?.OnConfirmAsync != null)
+            await dialog.OnConfirmAsync();
     }
 
     private void SyncActiveNavItem()

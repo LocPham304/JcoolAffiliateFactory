@@ -92,6 +92,17 @@ public sealed record SocialTarget(string Id, string Name);
 
 public sealed record SocialPost(string Text, Uri? Link = null);
 
+public sealed record DiscoveredFacebookPage(
+    string Id,
+    string Name,
+    string AccessToken,
+    IReadOnlyList<string> Tasks,
+    bool CanCreateContent);
+
+public sealed record FacebookPermissionStatus(string Permission, string Status);
+
+public sealed record RevocationResult(bool LocalCleared, bool RemoteRevoked, string Message);
+
 public sealed class SocialGrant
 {
     public string Token { get; set; } = "";
@@ -120,6 +131,30 @@ public interface ISocialPublisher
     SocialChannel Service { get; }
     Task<SocialTarget> AccountAsync(CancellationToken ct);
     Task<string> PublishAsync(SocialTarget target, SocialPost post, CancellationToken ct);
+}
+
+public sealed record ThreadsAuthorizationSession(
+    string AppId,
+    Uri RedirectUri,
+    string State,
+    string CodeVerifier,
+    string CodeChallenge,
+    string AuthorizationUrl,
+    DateTimeOffset ExpiresUtc);
+
+public interface IThreadsAccountAdapter : ISocialPublisher
+{
+    ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = true);
+    Task<SocialTarget> CompleteAuthorizationAsync(ThreadsAuthorizationSession session, string callbackUrl, string appSecret, CancellationToken ct);
+    Task<RevocationResult> DisconnectAsync(CancellationToken ct);
+}
+
+public interface IFacebookAccountAdapter : ISocialPublisher
+{
+    Task<IReadOnlyList<DiscoveredFacebookPage>> DiscoverPagesAsync(string userToken, CancellationToken ct);
+    Task<IReadOnlyList<FacebookPermissionStatus>> InspectPermissionsAsync(string token, CancellationToken ct);
+    Task<SocialTarget> ConnectPageAsync(DiscoveredFacebookPage page, DateTimeOffset expiresUtc, CancellationToken ct);
+    Task<RevocationResult> DisconnectAsync(CancellationToken ct);
 }
 
 public interface IOpportunitySource
