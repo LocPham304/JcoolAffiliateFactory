@@ -1,0 +1,274 @@
+using AffiliateFactory.Core.Contracts;
+using Dapper;
+using Microsoft.Data.Sqlite;
+
+namespace AffiliateFactory.Infrastructure.Persistence;
+
+public sealed record SqlMigration(string Version, string Name, string UpSql);
+
+public sealed class SqliteConnectionFactory(string databasePath)
+{
+    public string DatabasePath => databasePath;
+
+    public SqliteConnection CreateConnection()
+    {
+        var directory = Path.GetDirectoryName(databasePath);
+        if (!string.IsNullOrWhiteSpace(directory))
+            Directory.CreateDirectory(directory);
+
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Default,
+            ForeignKeys = true
+        };
+        return new SqliteConnection(builder.ConnectionString);
+    }
+}
+
+public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory, TimeProvider clock)
+    : IDatabaseInitializer
+{
+    private static readonly SqlMigration[] Migrations =
+    [
+        new(
+            "001",
+            "InitialSchema",
+            """
+            CREATE TABLE IF NOT EXISTS Accounts (
+                Id TEXT PRIMARY KEY NOT NULL,
+                Platform TEXT NOT NULL,
+                ExternalAccountId TEXT NULL,
+                DisplayName TEXT NULL,
+                ConnectionStatus TEXT NOT NULL,
+                CredentialKey TEXT NULL,
+                TokenExpiresUtc TEXT NULL,
+                LastVerifiedUtc TEXT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_Accounts_Platform ON Accounts(Platform);
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_Accounts_Platform_ExternalId
+                ON Accounts(Platform, ExternalAccountId)
+                WHERE ExternalAccountId IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS Products (
+                Id TEXT PRIMARY KEY NOT NULL,
+                ProductKey TEXT NOT NULL UNIQUE,
+                Marketplace TEXT NOT NULL,
+                SourceUrl TEXT NOT NULL UNIQUE,
+                Title TEXT NULL,
+                Category TEXT NULL,
+                ImageUrl TEXT NULL,
+                MetadataStatus TEXT NOT NULL,
+                Notes TEXT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_Products_Marketplace ON Products(Marketplace);
+            CREATE INDEX IF NOT EXISTS IX_Products_MetadataStatus ON Products(MetadataStatus);
+
+            CREATE TABLE IF NOT EXISTS AffiliateLinks (
+                Id TEXT PRIMARY KEY NOT NULL,
+                ProductId TEXT NOT NULL,
+                ProviderName TEXT NOT NULL,
+                OriginalUrl TEXT NOT NULL,
+                ConvertedUrl TEXT NULL,
+                CommissionPercent TEXT NULL,
+                EstimatedCommissionVnd TEXT NULL,
+                AttributionStatus TEXT NOT NULL,
+                EligibilityStatus TEXT NOT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS IX_AffiliateLinks_ProductId ON AffiliateLinks(ProductId);
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_AffiliateLinks_Product_Provider_Converted
+                ON AffiliateLinks(ProductId, ProviderName, ConvertedUrl)
+                WHERE ConvertedUrl IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS ContentDrafts (
+                Id TEXT PRIMARY KEY NOT NULL,
+                ProductId TEXT NOT NULL,
+                Channel TEXT NOT NULL,
+                TitleIntro TEXT NULL,
+                BodyText TEXT NOT NULL,
+                DisclosureText TEXT NOT NULL,
+                MediaKey TEXT NULL,
+                ContentDigestSha256 TEXT NOT NULL,
+                ReviewStatus TEXT NOT NULL,
+                IsDryRun INTEGER NOT NULL DEFAULT 1,
+                ReviewedUtc TEXT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS IX_ContentDrafts_Product_Channel ON ContentDrafts(ProductId, Channel);
+            CREATE INDEX IF NOT EXISTS IX_ContentDrafts_ReviewStatus ON ContentDrafts(ReviewStatus);
+            CREATE INDEX IF NOT EXISTS IX_ContentDrafts_Digest ON ContentDrafts(ContentDigestSha256);
+
+            CREATE TABLE IF NOT EXISTS Opportunities (
+                Id TEXT PRIMARY KEY NOT NULL,
+                SourceType TEXT NOT NULL,
+                SourceExternalId TEXT NULL,
+                PromptSummary TEXT NOT NULL,
+                Intent TEXT NOT NULL,
+                MatchedProductId TEXT NULL,
+                Status TEXT NOT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                FOREIGN KEY (MatchedProductId) REFERENCES Products(Id) ON DELETE SET NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_Opportunities_Source_ExternalId
+                ON Opportunities(SourceType, SourceExternalId)
+                WHERE SourceExternalId IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS IX_Opportunities_Status ON Opportunities(Status);
+
+            CREATE TABLE IF NOT EXISTS ReplyDrafts (
+                Id TEXT PRIMARY KEY NOT NULL,
+                OpportunityId TEXT NOT NULL,
+                ProductId TEXT NULL,
+                Channel TEXT NOT NULL,
+                ReplyText TEXT NOT NULL,
+                DisclosureText TEXT NOT NULL,
+                ContentDigestSha256 TEXT NOT NULL,
+                ReviewStatus TEXT NOT NULL,
+                ReviewedUtc TEXT NULL,
+                CreatedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                FOREIGN KEY (OpportunityId) REFERENCES Opportunities(Id) ON DELETE CASCADE,
+                FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE SET NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_ReplyDrafts_OpportunityId ON ReplyDrafts(OpportunityId);
+            CREATE INDEX IF NOT EXISTS IX_ReplyDrafts_ReviewStatus ON ReplyDrafts(ReviewStatus);
+
+            CREATE TABLE IF NOT EXISTS PublishingReceipts (
+                Id TEXT PRIMARY KEY NOT NULL,
+                DeduplicationKey TEXT NOT NULL UNIQUE,
+                Channel TEXT NOT NULL,
+                TargetId TEXT NOT NULL,
+                ContentDraftId TEXT NULL,
+                ReplyDraftId TEXT NULL,
+                Status TEXT NOT NULL,
+                RemotePostId TEXT NULL,
+                IsDryRun INTEGER NOT NULL DEFAULT 1,
+                AttemptedUtc TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                FOREIGN KEY (ContentDraftId) REFERENCES ContentDrafts(Id) ON DELETE SET NULL,
+                FOREIGN KEY (ReplyDraftId) REFERENCES ReplyDrafts(Id) ON DELETE SET NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_PublishingReceipts_Channel_Status ON PublishingReceipts(Channel, Status);
+
+            CREATE TABLE IF NOT EXISTS AIUsages (
+                Id TEXT PRIMARY KEY NOT NULL,
+                ProviderName TEXT NOT NULL,
+                ModelId TEXT NOT NULL,
+                PacificDate TEXT NOT NULL,
+                HttpRequests INTEGER NOT NULL DEFAULT 0,
+                GenerationCalls INTEGER NOT NULL DEFAULT 0,
+                CacheHits INTEGER NOT NULL DEFAULT 0,
+                InputTokens INTEGER NOT NULL DEFAULT 0,
+                OutputTokens INTEGER NOT NULL DEFAULT 0,
+                ThoughtTokens INTEGER NOT NULL DEFAULT 0,
+                TotalTokens INTEGER NOT NULL DEFAULT 0,
+                ReservedTokens INTEGER NOT NULL DEFAULT 0,
+                IsExhausted INTEGER NOT NULL DEFAULT 0,
+                RetryAfterUtc TEXT NULL,
+                UpdatedUtc TEXT NOT NULL,
+                UNIQUE (ProviderName, PacificDate)
+            );
+            CREATE INDEX IF NOT EXISTS IX_AIUsages_Date ON AIUsages(PacificDate);
+
+            CREATE TABLE IF NOT EXISTS ActivityLogs (
+                Id TEXT PRIMARY KEY NOT NULL,
+                EventId TEXT NOT NULL,
+                CorrelationId TEXT NULL,
+                Level TEXT NOT NULL,
+                Category TEXT NOT NULL,
+                Message TEXT NOT NULL,
+                Status TEXT NULL,
+                CreatedUtc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_ActivityLogs_CreatedUtc ON ActivityLogs(CreatedUtc DESC);
+            CREATE INDEX IF NOT EXISTS IX_ActivityLogs_CorrelationId ON ActivityLogs(CorrelationId);
+            CREATE INDEX IF NOT EXISTS IX_ActivityLogs_Level ON ActivityLogs(Level);
+
+            CREATE TABLE IF NOT EXISTS AppSettings (
+                Key TEXT PRIMARY KEY NOT NULL,
+                Value TEXT NULL,
+                UpdatedUtc TEXT NOT NULL
+            );
+            """)
+    ];
+
+    public string DatabasePath => connectionFactory.DatabasePath;
+
+    public async Task InitializeAsync(CancellationToken ct = default)
+    {
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(ct);
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;",
+            cancellationToken: ct));
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            CREATE TABLE IF NOT EXISTS SchemaMigrations (
+                Version TEXT PRIMARY KEY NOT NULL,
+                Name TEXT NOT NULL,
+                AppliedUtc TEXT NOT NULL
+            );
+            """,
+            cancellationToken: ct));
+
+        var applied = (await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT Version FROM SchemaMigrations ORDER BY Version;",
+            cancellationToken: ct))).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var migration in Migrations)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (applied.Contains(migration.Version))
+                continue;
+
+            await using var transaction = await connection.BeginTransactionAsync(ct);
+            try
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    migration.UpSql,
+                    transaction: transaction,
+                    cancellationToken: ct));
+
+                await connection.ExecuteAsync(new CommandDefinition(
+                    "INSERT INTO SchemaMigrations (Version, Name, AppliedUtc) VALUES (@Version, @Name, @AppliedUtc);",
+                    new
+                    {
+                        migration.Version,
+                        migration.Name,
+                        AppliedUtc = clock.GetUtcNow().ToString("O")
+                    },
+                    transaction: transaction,
+                    cancellationToken: ct));
+
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                throw;
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> GetAppliedMigrationsAsync(CancellationToken ct = default)
+    {
+        await using var connection = connectionFactory.CreateConnection();
+        await connection.OpenAsync(ct);
+        var rows = await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT Version || '_' || Name FROM SchemaMigrations ORDER BY Version;",
+            cancellationToken: ct));
+        return rows.ToArray();
+    }
+}

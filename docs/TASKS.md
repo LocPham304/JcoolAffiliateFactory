@@ -3,24 +3,22 @@
 | Mốc | Phạm vi | Trạng thái |
 |---|---|---|
 | T00 | Kiểm tra môi trường, nghiên cứu, prototype Gemini Free Tier, tài liệu và kiểm thử (`bd3ec8b`) | Hoàn thành ([báo cáo T00](T00-REPORT.md)). |
-| T01 | Integration Prototype: giữ nguyên T00, hợp đồng tích hợp, khảo sát Muasam.pro, adapter Threads & Facebook Pages (Graph API v27.0), sản phẩm thật + media, dry run đầu-cuối, khả thi Opportunity Engine và kiểm thử | **Hoàn thành — Dừng tại T01 ([báo cáo T01](T01-REPORT.md)). Chờ phê duyệt T02.** |
-| T02 | Project Bootstrap & Core Local Foundation (WPF .NET 10 Lean MVP) | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
-| T03 | Account & Live Social Verification (OAuth thật cho Threads/Facebook Page khi đã có Meta App) | Đề xuất |
-| T04 | Affiliate & Product Catalog Workflow (nhập tay ưu tiên; chỉ mở rộng tự động khi có xác nhận từ nhà cung cấp) | Đề xuất |
-| T05 trở đi | Content & Approval Queue, Opportunity Hunter có kiểm duyệt, Scheduling cục bộ, Reconciliation & Diagnostics | Chưa lập kế hoạch triển khai chi tiết |
+| T01 | Integration Prototype: hợp đồng tích hợp, khảo sát Muasam.pro, adapter Threads & Facebook Pages (Graph API v27.0), sản phẩm thật + media, dry run đầu-cuối, Opportunity Engine và kiểm thử (`28bb709`) | Hoàn thành ([báo cáo T01](T01-REPORT.md)). |
+| T02 | Project Bootstrap & Core Foundation: solution sản phẩm `JcoolAffiliateFactory.sln`, WPF thuần dark theme + MVVM nhẹ, SQLite + Dapper + migration SQL có phiên bản, DPAPI, Serilog lọc bí mật, Worker nền, kế thừa T00/T01, kiểm thử và smoke test WPF | **Hoàn thành — Dừng tại T02 ([báo cáo T02](T02-REPORT.md)). Chờ phê duyệt T03.** |
+| T03 | Account & Credential Management UI + Gemini Setup/Key Entry + Product Catalog Manual Import UI | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
+| T04 | Content Generation, Draft Review Queue & Dry-Run / Live Publishing Gate UI | Đề xuất |
+| T05 trở đi | Live Meta OAuth Verification (khi có Meta App), Opportunity Hunter có kiểm duyệt, Local Scheduler, Reconciliation & Diagnostics | Chưa lập kế hoạch triển khai chi tiết |
 
-## Phạm vi T02 đề xuất (nếu được phê duyệt)
+## Phạm vi T03 đề xuất (chưa bắt đầu, chờ phê duyệt)
 
-- Khởi tạo solution sản phẩm C# .NET 10 và khung WPF cục bộ (WPF UI, `CommunityToolkit.Mvvm`, DI, Serilog lọc trường nhạy cảm).
-- Thiết lập SQLite + EF Core với migration tối thiểu cho dữ liệu không nhạy cảm: sản phẩm, metadata đã kiểm duyệt, bộ ảnh được phép, bản nháp, lịch sử duyệt và biên nhận chống trùng (`Attempts` / `NEEDS-RECONCILIATION`).
-- Đưa các hợp đồng đã kiểm chứng ở T00/T01 (`IAIProvider`, `IAffiliateProvider`, `ISocialPublisher`, `IOpportunitySource`, `ICredentialStore`) và lớp `ProtectedStore<T>` (DPAPI `CurrentUser`) vào dự án sản phẩm sau khi rà soát.
-- Xây dựng màn hình tối thiểu: Trạng thái tài khoản & quota Gemini, Nhập sản phẩm thủ công, Tạo & Duyệt bản nháp (kèm `CancellationToken`), và kiểm thử khói (smoke test) đóng/mở lại ứng dụng.
-- Cập nhật `.gitignore` cho cây mã nguồn sản phẩm (`src/`, `tests/`).
+- Màn hình quản lý tài khoản & bảo mật cục bộ: nhập/thay thế/xóa khóa Gemini bằng `PasswordBox` (không lưu rõ), chạy `Test Connection` + chọn model Free Tier và xác nhận hạn mức dự án ngay trên WPF UI (không bật billing).
+- Màn hình nhập và quản lý danh mục sản phẩm thủ công (`Products` + `AffiliateLinks` trên SQLite): dán URL Shopee/TikTok Shop/Lazada, kiểm tra hợp lệ, nhập tùy chọn tiêu đề, URL đã chuyển, `%`, ước tính VND, và gắn thư mục ảnh đã duyệt/minh họa.
+- Chuẩn hóa hệ thống giao diện chi tiết (`design_UI/` + hoàn thiện `Themes/DarkTheme.xaml`) cho các màn hình sản phẩm đầu tiên.
+- Giữ nguyên nguyên tắc an toàn: không tự động hóa `vyto.muasam.pro` khi chưa có giấy phép, không tự đăng bài thật khi chưa có Meta App và xác nhận người vận hành.
 
-Không bao gồm ở T02: tự động đăng bài hàng loạt, tự động hóa `vyto.muasam.pro` khi chưa có cấp phép, đa tài khoản, triển khai cloud hoặc tự rút tiền.
+## Blocker vận hành còn mở từ T01
 
-## Việc người vận hành cần chuẩn bị trước khi mở rộng sang kết nối thật
-
-1. Tạo khóa Gemini thay thế trên [AI Studio](https://aistudio.google.com/api-keys), cập nhật bằng `T00.exe key` + `test` + `setup`, rồi thu hồi khóa cũ đã từng xuất hiện trong hội thoại.
-2. Xác nhận với `vyto.muasam.pro` quyền quảng bá công khai, điều kiện hưởng hoa hồng từ đơn của bên thứ ba (Shopee/TikTok Shop), khả năng API/tự động hóa và sub-ID.
-3. Tạo Meta Developer App, cấu hình Redirect HTTPS, mời tài khoản Threads Tester và/hoặc chuẩn bị Facebook Page thử có tác vụ `CREATE_CONTENT`, rồi chạy `T01.exe threads-auth` / `T01.exe facebook-page` để hoàn tất kiểm chứng kết nối thật.
+1. Thay và thu hồi khóa Gemini cũ đã xuất hiện trong hội thoại trước T00 tại [AI Studio](https://aistudio.google.com/api-keys).
+2. Xác nhận với `vyto.muasam.pro` quyền quảng bá công khai, hoa hồng từ đơn bên thứ ba và khả năng API/tự động hóa.
+3. Tạo Meta Developer App, cấu hình Redirect HTTPS, tài khoản Threads Tester và Facebook Page thử có tác vụ `CREATE_CONTENT` để kiểm chứng OAuth/đăng bài thật.
+4. Xử lý chứng chỉ TLS ở môi trường mạng/shell nếu muốn `git push` tự động chạy từ trong phiên agent (môi trường hiện tại báo `schannel: SEC_E_UNTRUSTED_ROOT`).

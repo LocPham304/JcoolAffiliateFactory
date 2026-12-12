@@ -1,19 +1,42 @@
 # Jcool Affiliate Factory
 
-**T01 · Integration Prototype** cho một người dùng Windows. Dùng Gemini thật để thử bản nháp sản phẩm. Phần xuất bản là **dry run**, chưa có Meta App và chưa xác nhận quyền affiliate công khai. Không có lệnh CLI đăng bài. T02 chưa bắt đầu.
+Ứng dụng Windows Desktop (`.NET 10 LTS`, x64, vận hành cục bộ cho một người dùng, tiếng Việt) đang ở mốc **T02 · Project Bootstrap & Core Foundation**. Các nguyên mẫu kỹ thuật T00/T01 được bảo toàn trong `prototypes/`. **Chưa mở đăng bài thật lên Threads/Facebook và chưa xác nhận quyền affiliate công khai trên `vyto.muasam.pro`. T03 chưa bắt đầu.**
 
-- [Báo cáo T01 và hướng dẫn thiết lập Meta](docs/T01-REPORT.md) · [Mẫu Threads đã duyệt thử](docs/T01-THREADS.html)
+- **Tài liệu chính:** [Báo cáo T02](docs/T02-REPORT.md) · [Thiết kế CSDL SQLite + Dapper](docs/DATABASE.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/TASKS.md)
+- **Tài liệu tích hợp & tham chiếu:** [Ma trận tích hợp](docs/INTEGRATION-MATRIX.md) · [Báo cáo T01](docs/T01-REPORT.md) · [Báo cáo T00](docs/T00-REPORT.md) · [Yêu cầu sản phẩm](docs/PRD.md) · [Đặc tả](docs/SRS.md) · [Mẫu Threads Dry Run](docs/T01-THREADS.html)
 
-- [Kết quả và giới hạn T00](docs/T00-REPORT.md) · [Ma trận tích hợp](docs/INTEGRATION-MATRIX.md)
-- [Yêu cầu sản phẩm](docs/PRD.md) · [Đặc tả](docs/SRS.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/TASKS.md)
+## Kiến trúc sản phẩm đã phê duyệt (T02)
 
-## T01 trên Windows với .NET 10 SDK
+- **C# / .NET 10 LTS** · **WPF thuần** với `ResourceDictionary` dark theme & `ControlTemplate` · **MVVM nhẹ** (`ObservableObject`, `RelayCommand`, `AsyncRelayCommand`)
+- **`Microsoft.Data.Sqlite` + `Dapper`** với migration SQL có phiên bản chạy trong transaction (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\jcool.db`, ngoài Git)
+- **`Microsoft.Extensions.Hosting` & DI** · **`Serilog`** rolling log có lọc bí mật (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\logs\`) · **Windows DPAPI `CurrentUser`** (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\credentials\credentials.dpapi`) · **`xUnit`**
 
-Chạy từ PowerShell tại thư mục gốc. Dùng kho và lưu lượng chung với T00. Cấu hình Gemini trước theo phần bên dưới nếu chưa có model được xác minh trong ngày Pacific hiện tại.
+## Build, kiểm thử và chạy ứng dụng Desktop (T02)
+
+Chạy từ PowerShell tại thư mục gốc (hỗ trợ restore ngoại tuyến từ cache NuGet cục bộ):
 
 ```powershell
-dotnet build .\prototypes\T01 -c Release
-dotnet test .\prototypes\T01.Tests -c Release -m:1
+dotnet restore .\JcoolAffiliateFactory.sln --source "$env:USERPROFILE\.nuget\packages" /p:NuGetAudit=false
+dotnet build .\JcoolAffiliateFactory.sln -c Release --no-restore
+dotnet test .\JcoolAffiliateFactory.sln -c Release --no-build
+.\src\AffiliateFactory.Desktop\bin\x64\Release\net10.0-windows\JcoolAffiliateFactory.exe
+```
+
+- Ứng dụng mặc định ưu tiên provider `Gemini`, model cấu hình ban đầu `gemini-3.5-flash-lite`, trần thử nghiệm nội bộ `20` lượt tạo và `50.000` token/ngày, không bật thanh toán trả phí và **không gọi API ngoài khi mở ứng dụng**.
+- Không tự di chuyển khóa Gemini cũ từ T00.
+
+## Chạy hồi quy các nguyên mẫu T00 & T01
+
+```powershell
+dotnet build .\prototypes\T00 -c Release --no-restore
+dotnet test .\prototypes\T00.Tests -c Release --no-restore
+dotnet build .\prototypes\T01 -c Release --no-restore
+dotnet test .\prototypes\T01.Tests -c Release -m:1 --no-restore
+```
+
+### Lệnh tham chiếu T01 CLI
+
+```powershell
 $integration = '.\prototypes\T01\bin\Release\net10.0-windows\T01.exe'
 & $integration import
 & $integration media
@@ -22,46 +45,19 @@ $integration = '.\prototypes\T01\bin\Release\net10.0-windows\T01.exe'
 & $integration review
 ```
 
-- `import` kiểm tra riêng một bản ghi nhập tay. Trừ URL sản phẩm, có thể để trống mọi trường. Chỉ nhập dữ liệu có quyền sử dụng. Lệnh không mở link, không lưu kết quả hay gửi cho AI.
-- `media` phân giải bộ ảnh theo ID sản phẩm từ URL đầy đủ (ưu tiên thư mục ảnh gốc có `source.json` đã duyệt `ApprovedForUse = true`, hoặc tạo bộ 3 ảnh minh họa AI gắn nhãn rõ ràng).
-- `dry-run` nhập ba bản ghi công khai đã chọn (Shopee và TikTok Shop) và chạy một tác vụ Gemini. `fashion` thử riêng sản phẩm jean trắng theo phong cách Threads. Mỗi lệnh có thể phát sinh gọi API. Dùng tối đa 20 lượt tạo và 50.000 token/ngày, bao gồm lượt thử lại và các lần chạy T00. Chỉ tên đã kiểm tra và tình huống tự soạn được đưa vào yêu cầu.
-- `review` mở lại nháp Threads gần nhất. Nhập `APPROVE` hoặc `REJECT`, một dấu cách rồi mã SHA-256 đầy đủ đang hiện. Enter giữ nguyên. Mã SHA-256 bao phủ kênh mô phỏng, văn bản và bộ ảnh đi kèm (nếu có); thay đổi văn bản hoặc ảnh sẽ đặt lại trạng thái về chờ duyệt. Duyệt ở đây chỉ áp dụng cho nội dung dry run. Mẫu đã duyệt trong báo cáo là bản lưu riêng.
-- Mở `docs/T01-THREADS.html` cùng thư mục với `t01-outfits.png`. Ba khung là minh họa AI, vị trí link để trống. Không cần mạng để xem.
-- `threads-auth`, `facebook-page` phục vụ thử xác thực khi có app. `threads-status`, `facebook-status` kiểm tra qua API khi đã có token. `threads-logout`, `facebook-logout` chỉ quên token trên máy. Xem điều kiện trong [báo cáo](docs/T01-REPORT.md). Không nhập bí mật vào tham số lệnh.
+- `import`: kiểm tra riêng bản ghi nhập tay (không mở link, không gửi AI).
+- `media`: phân giải bộ ảnh theo ID sản phẩm (`source.json` được duyệt hoặc bộ 3 ảnh minh họa AI có nhãn).
+- `dry-run` / `fashion`: chạy thử bản nháp tiếng Việt với Gemini thật trong trần `20` lượt / `50.000` token/ngày.
+- `review`: duyệt thử bản nháp dry run theo mã SHA-256 đầy đủ (bao phủ văn bản và ảnh).
+- `threads-auth`, `facebook-page`, `threads-status`, `facebook-status`, `threads-logout`, `facebook-logout`: thử xác thực khi có Meta App (xem hướng dẫn trong [báo cáo T01](docs/T01-REPORT.md)).
 
-## T00 và cấu hình Gemini dùng chung
+### Lệnh tham chiếu T00 CLI và bảo vệ khóa Gemini
 
-Trong PowerShell tại thư mục gốc, chạy các lệnh sau để thử ngoại tuyến.
+**Bảo vệ khóa:** Nếu khóa cũ đã từng xuất hiện trong hội thoại, tạo khóa mới tại [AI Studio](https://aistudio.google.com/api-keys), nhập ở ô ẩn của `T00.exe key`, kiểm tra bằng `test` và `setup`, sau đó thu hồi thủ công khóa cũ theo [hướng dẫn Google](https://ai.google.dev/gemini-api/docs/api-key#leak-response). Không dán khóa vào dòng lệnh, chat hoặc tệp cấu hình.
 
 ```powershell
-dotnet build .\prototypes\T00 -c Release
-dotnet test .\prototypes\T00.Tests -c Release
 $tool = '.\prototypes\T00\bin\Release\net10.0-windows\T00.exe'
 & $tool sample
 & $tool import
 & $tool status
 ```
-
-`sample` dùng kết quả dựng sẵn. `import` nhận URL gốc, URL đã chuyển, tên và tiền ước tính VND tùy chọn, chỉ giữ trong bộ nhớ. Không có lệnh đăng bài, gửi bình luận hoặc rút tiền.
-
-## Chạy Gemini thật
-
-**Bảo vệ khóa.** Nếu đã chia sẻ khóa trong hội thoại, tạo khóa thay thế ở [AI Studio](https://aistudio.google.com/api-keys), nhập khóa mới tại ô ẩn của `key`, kiểm tra, rồi vô hiệu hóa khóa cũ và rà soát usage theo [hướng dẫn của Google](https://ai.google.dev/gemini-api/docs/api-key#leak-response). Không dán khóa vào dòng lệnh, chat hoặc tệp cấu hình.
-
-```powershell
-& $tool key
-& $tool test
-& $tool setup
-& $tool demo
-& $tool demo
-& $tool status
-```
-
-1. Chỉ cần `key` khi cài lần đầu hoặc thay khóa. Công cụ giữ một khóa đang dùng trong `%LOCALAPPDATA%\JcoolAffiliateFactory\T00\state.dpapi` bằng DPAPI CurrentUser. Đổi khóa sẽ xóa lựa chọn model và cache, giữ bộ đếm và trạng thái tạm dừng. Công cụ bỏ qua khóa và base URL môi trường.
-2. `test` là Test Connection, gọi danh sách model và lọc các ứng viên tạo văn bản. Tìm thấy model chưa chứng minh model miễn phí.
-3. Mở [Rate Limit](https://aistudio.google.com/rate-limit) và chọn chính xác dự án của khóa. Kiểm tra Free tier, model, [giá tiêu chuẩn](https://ai.google.dev/gemini-api/docs/pricing) và quota đang áp dụng. Không bật billing. Nếu không xác nhận được, dừng bằng Ctrl+C.
-4. `setup` cho chọn ID hoặc số thứ tự. Nhập RPM, TPM đầu vào, RPD đúng như dự án đang hiển thị dưới dạng số nguyên. Sau đó nhập trần lượt tạo và ngân sách token/ngày của riêng bạn. Xác nhận bằng `FREE` khi đủ điều kiện. Lệnh thử JSON thật, tính vào ngân sách. Chỉ lưu lựa chọn nếu thử thành công.
-5. `demo` dùng hai bình nước giả và một yêu cầu mua hàng giả. Kết quả là bản nháp cần duyệt. Chạy lại trong 30 phút để kiểm tra cache. Khi sang ngày mới theo Pacific Time, chạy lại `setup` trước khi tạo mới. Nếu đã có lựa chọn hợp lệ, dùng thẳng `demo`.
-6. `status` không gọi mạng. HTTP đếm cả liệt kê model, đếm token và retry. Generations là số lần thử tạo. Reserved là phần ngân sách giữ lại khi thiếu metadata. `logout` xóa khóa và cache cục bộ. Việc thu hồi khóa trên Google thực hiện riêng.
-
-Không dùng thông tin nhận dạng, bí mật kinh doanh hay dữ liệu cá nhân cho thử nghiệm miễn phí. Xem [điều khoản dữ liệu của Gemini](https://ai.google.dev/gemini-api/terms#unpaid-services). Các hạn mức quan sát trong báo cáo là ảnh chụp tại một thời điểm và không được tái sử dụng tự động cho dự án khác.

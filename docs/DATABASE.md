@@ -1,0 +1,42 @@
+# Thiết kế cơ sở dữ liệu · SQLite + Dapper
+
+**Phiên bản schema:** `001_InitialSchema` · **Ngày cập nhật:** 12/12/2026
+
+## 1. Quyết định kiến trúc đã phê duyệt
+
+Tầng dữ liệu sản phẩm sử dụng **`Microsoft.Data.Sqlite` (`10.0.14`)** kết hợp **`Dapper` (`2.1.89`)** và bộ chạy migration SQL có phiên bản chạy trong transaction ([SqliteDatabaseInitializer.cs](../src/AffiliateFactory.Infrastructure/Persistence/SqliteDatabaseInitializer.cs), [SqliteAppRepository.cs](../src/AffiliateFactory.Infrastructure/Persistence/SqliteAppRepository.cs)).
+
+- **Vị trí tệp runtime (ngoài Git):** `%LOCALAPPDATA%\JcoolAffiliateFactory\App\jcool.db`. Các tệp `*.db`, `*.db-wal`, `*.db-shm`, `*.sqlite*` bị chặn trong [.gitignore](../.gitignore).
+- **Thiết lập kết nối:** `PRAGMA foreign_keys = ON;`, `PRAGMA journal_mode = WAL;`, `PRAGMA busy_timeout = 5000;`.
+- **Quy ước dữ liệu:**
+  - Mọi dấu thời gian lưu UTC theo chuẩn ISO-8601 (`O`).
+  - Mọi giá trị tiền tệ và phần trăm (`CommissionPercent`, `EstimatedCommissionVnd`) lưu dạng chuỗi thập phân bất biến (`CultureInfo.InvariantCulture`) và ánh xạ sang `decimal?` trong C#, tránh sai số dấu phẩy động.
+  - Các trường metadata chưa rõ giữ `NULL` (không điền giá trị suy diễn).
+  - Mọi trạng thái lưu tường minh bằng tên enum (`NotConnected`, `ManualOnly`, `Blocked`, `Pending`, `ApprovedDryOnly`, `NeedsReconciliation`, v.v.).
+  - Thông điệp ghi vào `ActivityLogs` đi qua `ISensitiveDataRedactor` trước khi lưu.
+  - Không lưu API key hoặc OAuth token dạng rõ trong SQLite; bí mật nằm riêng trong kho Windows DPAPI (`%LOCALAPPDATA%\JcoolAffiliateFactory\App\credentials\credentials.dpapi`).
+
+## 2. Cơ chế migration có phiên bản
+
+Bảng `SchemaMigrations (Version TEXT PRIMARY KEY, Name TEXT NOT NULL, AppliedUtc TEXT NOT NULL)` theo dõi các bản nâng cấp đã áp dụng.
+
+Mỗi migration chưa chạy được thực thi trọn vẹn trong một `SqliteTransaction`: nếu bất kỳ câu lệnh DDL nào lỗi, toàn bộ transaction sẽ rollback và không ghi bản ghi vào `SchemaMigrations`. Việc chạy lại `InitializeAsync()` là lũy đẳng (idempotent).
+
+| Phiên bản | Tên | Phạm vi |
+|---|---|---|
+| `001` | `InitialSchema` | Khởi tạo 10 bảng nghiệp vụ cốt lõi cùng khóa ngoại, ràng buộc duy nhất và chỉ mục |
+
+## 3. Lược đồ 10 bảng cốt lõi (`001_InitialSchema`)
+
+| Bảng | Khóa chính | Khóa ngoại / Ràng buộc duy nhất | Chỉ mục chính & mục đích |
+|---|---|---|---|
+| `Accounts` | `Id` | `UNIQUE(Platform, ExternalAccountId)` khi không `NULL` | `IX_Accounts_Platform`. Lưu trạng thái kết nối, khóa tham chiếu DPAPI (`CredentialKey`), hạn token và lần xác minh gần nhất. |
+| `Products` | `Id` | `ProductKey UNIQUE`, `SourceUrl UNIQUE` | `IX_Products_Marketplace`, `IX_Products_MetadataStatus`. Lưu sản phẩm nguồn (Shopee/TikTok Shop/Lazada), tiêu đề/ảnh có thể `NULL`. |
+| `AffiliateLinks` | `Id` | `FK ProductId -> Products(Id) ON DELETE CASCADE`; `UNIQUE(ProductId, ProviderName, ConvertedUrl)` khi không `NULL` | `IX_AffiliateLinks_ProductId`. Lưu link gốc, link đã chuyển, `%`, ước tính VND (`decimal?`), trạng thái attribution và eligibility (`Blocked`/`Unverified`/`Confirmed`). |
+| `ContentDrafts` | `Id` | `FK ProductId -> Products(Id) ON DELETE CASCADE` | `IX_ContentDrafts_Product_Channel`, `IX_ContentDrafts_ReviewStatus`, `IX_ContentDrafts_Digest`. Lưu bản nháp Threads/Facebook, disclosure, mã SHA-256, cờ `IsDryRun` và trạng thái duyệt. |
+| `Opportunities` | `Id` | `FK MatchedProductId -> Products(Id) ON DELETE SET NULL`; `UNIQUE(SourceType, SourceExternalId)` khi không `NULL` | `IX_Opportunities_Status`. Lưu nhu cầu mua sắm từ nguồn nội bộ hoặc nguồn được cấp phép, phân loại `Intent` (`Unknown`/`Shopping`/`Other`). |
+| `ReplyDrafts` | `Id` | `FK OpportunityId -> Opportunities(Id) ON DELETE CASCADE`; `FK ProductId -> Products(Id) ON DELETE SET NULL` | `IX_ReplyDrafts_OpportunityId`, `IX_ReplyDrafts_ReviewStatus`. Lưu bản nháp phản hồi kèm disclosure và SHA-256 bắt buộc duyệt thủ công. |
+| `PublishingReceipts` | `Id` | `DeduplicationKey UNIQUE`; `FK ContentDraftId -> ContentDrafts(Id) ON DELETE SET NULL`; `FK ReplyDraftId -> ReplyDrafts(Id) ON DELETE SET NULL` | `IX_PublishingReceipts_Channel_Status`. Ngăn đăng trùng và khóa trạng thái `NeedsReconciliation` qua khởi động lại. |
+| `AIUsages` | `Id` | `UNIQUE(ProviderName, PacificDate)` | `IX_AIUsages_Date`. Theo dõi số lượt HTTP, `GenerationCalls`, `CacheHits`, input/output/thought/total/reserved tokens, cờ `IsExhausted` và `RetryAfterUtc` theo ngày Pacific. |
+| `ActivityLogs` | `Id` | — | `IX_ActivityLogs_CreatedUtc`, `IX_ActivityLogs_CorrelationId`, `IX_ActivityLogs_Level`. Lưu nhật ký hoạt động đã lọc bí mật kèm `EventId` và `CorrelationId`. |
+| `AppSettings` | `Key` | — | Lưu cấu hình không nhạy cảm (provider mặc định `Gemini`, model ưu tiên `gemini-3.5-flash-lite`, trần `20`/`50000`, `ai.billing.enabled=false`, ngôn ngữ `vi-VN`, `Dark`, bộ đếm khởi động). |

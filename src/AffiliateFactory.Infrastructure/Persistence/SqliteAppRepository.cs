@@ -1,0 +1,686 @@
+using System.Globalization;
+using AffiliateFactory.Core.Contracts;
+using AffiliateFactory.Core.Entities;
+using AffiliateFactory.Core.Enums;
+using Dapper;
+using Microsoft.Data.Sqlite;
+
+namespace AffiliateFactory.Infrastructure.Persistence;
+
+public sealed class SqliteAppRepository(SqliteConnectionFactory factory, ISensitiveDataRedactor redactor)
+    : IAppRepository
+{
+    private async Task<SqliteConnection> OpenAsync(CancellationToken ct)
+    {
+        var conn = factory.CreateConnection();
+        await conn.OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition("PRAGMA foreign_keys = ON;", cancellationToken: ct));
+        return conn;
+    }
+
+    public async Task UpsertAccountAsync(Account account, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO Accounts (Id, Platform, ExternalAccountId, DisplayName, ConnectionStatus, CredentialKey, TokenExpiresUtc, LastVerifiedUtc, CreatedUtc, UpdatedUtc)
+            VALUES (@Id, @Platform, @ExternalAccountId, @DisplayName, @ConnectionStatus, @CredentialKey, @TokenExpiresUtc, @LastVerifiedUtc, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                Platform = excluded.Platform,
+                ExternalAccountId = excluded.ExternalAccountId,
+                DisplayName = excluded.DisplayName,
+                ConnectionStatus = excluded.ConnectionStatus,
+                CredentialKey = excluded.CredentialKey,
+                TokenExpiresUtc = excluded.TokenExpiresUtc,
+                LastVerifiedUtc = excluded.LastVerifiedUtc,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                account.Id,
+                Platform = account.Platform.ToString(),
+                account.ExternalAccountId,
+                account.DisplayName,
+                ConnectionStatus = account.ConnectionStatus.ToString(),
+                account.CredentialKey,
+                TokenExpiresUtc = FormatUtc(account.TokenExpiresUtc),
+                LastVerifiedUtc = FormatUtc(account.LastVerifiedUtc),
+                CreatedUtc = account.CreatedUtc.ToString("O"),
+                UpdatedUtc = account.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<Account>> GetAccountsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<AccountRow>(new CommandDefinition(
+            "SELECT * FROM Accounts ORDER BY Platform, Id;", cancellationToken: ct));
+        return rows.Select(r => new Account(
+            r.Id, Enum.Parse<PlatformType>(r.Platform), r.ExternalAccountId, r.DisplayName,
+            Enum.Parse<ConnectionStatus>(r.ConnectionStatus), r.CredentialKey,
+            ParseUtc(r.TokenExpiresUtc), ParseUtc(r.LastVerifiedUtc),
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+            DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture))).ToArray();
+    }
+
+    public async Task UpsertProductAsync(Product product, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO Products (Id, ProductKey, Marketplace, SourceUrl, Title, Category, ImageUrl, MetadataStatus, Notes, CreatedUtc, UpdatedUtc)
+            VALUES (@Id, @ProductKey, @Marketplace, @SourceUrl, @Title, @Category, @ImageUrl, @MetadataStatus, @Notes, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                ProductKey = excluded.ProductKey,
+                Marketplace = excluded.Marketplace,
+                SourceUrl = excluded.SourceUrl,
+                Title = excluded.Title,
+                Category = excluded.Category,
+                ImageUrl = excluded.ImageUrl,
+                MetadataStatus = excluded.MetadataStatus,
+                Notes = excluded.Notes,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                product.Id,
+                product.ProductKey,
+                product.Marketplace,
+                product.SourceUrl,
+                product.Title,
+                product.Category,
+                product.ImageUrl,
+                MetadataStatus = product.MetadataStatus.ToString(),
+                product.Notes,
+                CreatedUtc = product.CreatedUtc.ToString("O"),
+                UpdatedUtc = product.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<Product?> GetProductByKeyAsync(string productKey, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<ProductRow>(new CommandDefinition(
+            "SELECT * FROM Products WHERE ProductKey = @ProductKey;",
+            new { ProductKey = productKey },
+            cancellationToken: ct));
+        return row == null ? null : MapProduct(row);
+    }
+
+    public async Task<IReadOnlyList<Product>> GetProductsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<ProductRow>(new CommandDefinition(
+            "SELECT * FROM Products ORDER BY CreatedUtc DESC;", cancellationToken: ct));
+        return rows.Select(MapProduct).ToArray();
+    }
+
+    public async Task UpsertAffiliateLinkAsync(AffiliateLink link, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO AffiliateLinks (Id, ProductId, ProviderName, OriginalUrl, ConvertedUrl, CommissionPercent, EstimatedCommissionVnd, AttributionStatus, EligibilityStatus, CreatedUtc, UpdatedUtc)
+            VALUES (@Id, @ProductId, @ProviderName, @OriginalUrl, @ConvertedUrl, @CommissionPercent, @EstimatedCommissionVnd, @AttributionStatus, @EligibilityStatus, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                ConvertedUrl = excluded.ConvertedUrl,
+                CommissionPercent = excluded.CommissionPercent,
+                EstimatedCommissionVnd = excluded.EstimatedCommissionVnd,
+                AttributionStatus = excluded.AttributionStatus,
+                EligibilityStatus = excluded.EligibilityStatus,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                link.Id,
+                link.ProductId,
+                link.ProviderName,
+                link.OriginalUrl,
+                link.ConvertedUrl,
+                CommissionPercent = FormatDecimal(link.CommissionPercent),
+                EstimatedCommissionVnd = FormatDecimal(link.EstimatedCommissionVnd),
+                AttributionStatus = link.AttributionStatus.ToString(),
+                EligibilityStatus = link.EligibilityStatus.ToString(),
+                CreatedUtc = link.CreatedUtc.ToString("O"),
+                UpdatedUtc = link.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<AffiliateLink>> GetAffiliateLinksByProductAsync(string productId, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<AffiliateLinkRow>(new CommandDefinition(
+            "SELECT * FROM AffiliateLinks WHERE ProductId = @ProductId ORDER BY CreatedUtc DESC;",
+            new { ProductId = productId },
+            cancellationToken: ct));
+        return rows.Select(r => new AffiliateLink(
+            r.Id, r.ProductId, r.ProviderName, r.OriginalUrl, r.ConvertedUrl,
+            ParseDecimal(r.CommissionPercent), ParseDecimal(r.EstimatedCommissionVnd),
+            Enum.Parse<AttributionStatus>(r.AttributionStatus),
+            Enum.Parse<EligibilityStatus>(r.EligibilityStatus),
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+            DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture))).ToArray();
+    }
+
+    public async Task UpsertContentDraftAsync(ContentDraft draft, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO ContentDrafts (Id, ProductId, Channel, TitleIntro, BodyText, DisclosureText, MediaKey, ContentDigestSha256, ReviewStatus, IsDryRun, ReviewedUtc, CreatedUtc, UpdatedUtc)
+            VALUES (@Id, @ProductId, @Channel, @TitleIntro, @BodyText, @DisclosureText, @MediaKey, @ContentDigestSha256, @ReviewStatus, @IsDryRun, @ReviewedUtc, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                TitleIntro = excluded.TitleIntro,
+                BodyText = excluded.BodyText,
+                DisclosureText = excluded.DisclosureText,
+                MediaKey = excluded.MediaKey,
+                ContentDigestSha256 = excluded.ContentDigestSha256,
+                ReviewStatus = excluded.ReviewStatus,
+                IsDryRun = excluded.IsDryRun,
+                ReviewedUtc = excluded.ReviewedUtc,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                draft.Id,
+                draft.ProductId,
+                Channel = draft.Channel.ToString(),
+                draft.TitleIntro,
+                draft.BodyText,
+                draft.DisclosureText,
+                draft.MediaKey,
+                draft.ContentDigestSha256,
+                ReviewStatus = draft.ReviewStatus.ToString(),
+                IsDryRun = draft.IsDryRun ? 1 : 0,
+                ReviewedUtc = FormatUtc(draft.ReviewedUtc),
+                CreatedUtc = draft.CreatedUtc.ToString("O"),
+                UpdatedUtc = draft.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<ContentDraft?> GetContentDraftByIdAsync(string id, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<ContentDraftRow>(new CommandDefinition(
+            "SELECT * FROM ContentDrafts WHERE Id = @Id;", new { Id = id }, cancellationToken: ct));
+        return row == null ? null : MapContentDraft(row);
+    }
+
+    public async Task<IReadOnlyList<ContentDraft>> GetContentDraftsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<ContentDraftRow>(new CommandDefinition(
+            "SELECT * FROM ContentDrafts ORDER BY CreatedUtc DESC;", cancellationToken: ct));
+        return rows.Select(MapContentDraft).ToArray();
+    }
+
+    public async Task UpsertOpportunityAsync(Opportunity opportunity, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO Opportunities (Id, SourceType, SourceExternalId, PromptSummary, Intent, MatchedProductId, Status, CreatedUtc, UpdatedUtc)
+            VALUES (@Id, @SourceType, @SourceExternalId, @PromptSummary, @Intent, @MatchedProductId, @Status, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                PromptSummary = excluded.PromptSummary,
+                Intent = excluded.Intent,
+                MatchedProductId = excluded.MatchedProductId,
+                Status = excluded.Status,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                opportunity.Id,
+                SourceType = opportunity.SourceType.ToString(),
+                opportunity.SourceExternalId,
+                opportunity.PromptSummary,
+                Intent = opportunity.Intent.ToString(),
+                opportunity.MatchedProductId,
+                Status = opportunity.Status.ToString(),
+                CreatedUtc = opportunity.CreatedUtc.ToString("O"),
+                UpdatedUtc = opportunity.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<Opportunity>> GetOpportunitiesAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<OpportunityRow>(new CommandDefinition(
+            "SELECT * FROM Opportunities ORDER BY CreatedUtc DESC;", cancellationToken: ct));
+        return rows.Select(r => new Opportunity(
+            r.Id, Enum.Parse<OpportunitySourceType>(r.SourceType), r.SourceExternalId, r.PromptSummary,
+            Enum.Parse<OpportunityIntent>(r.Intent), r.MatchedProductId, Enum.Parse<OpportunityStatus>(r.Status),
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+            DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture))).ToArray();
+    }
+
+    public async Task UpsertReplyDraftAsync(ReplyDraft replyDraft, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO ReplyDrafts (Id, OpportunityId, ProductId, Channel, ReplyText, DisclosureText, ContentDigestSha256, ReviewStatus, ReviewedUtc, CreatedUtc, UpdatedUtc)
+            VALUES (@Id, @OpportunityId, @ProductId, @Channel, @ReplyText, @DisclosureText, @ContentDigestSha256, @ReviewStatus, @ReviewedUtc, @CreatedUtc, @UpdatedUtc)
+            ON CONFLICT(Id) DO UPDATE SET
+                ProductId = excluded.ProductId,
+                ReplyText = excluded.ReplyText,
+                DisclosureText = excluded.DisclosureText,
+                ContentDigestSha256 = excluded.ContentDigestSha256,
+                ReviewStatus = excluded.ReviewStatus,
+                ReviewedUtc = excluded.ReviewedUtc,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                replyDraft.Id,
+                replyDraft.OpportunityId,
+                replyDraft.ProductId,
+                Channel = replyDraft.Channel.ToString(),
+                replyDraft.ReplyText,
+                replyDraft.DisclosureText,
+                replyDraft.ContentDigestSha256,
+                ReviewStatus = replyDraft.ReviewStatus.ToString(),
+                ReviewedUtc = FormatUtc(replyDraft.ReviewedUtc),
+                CreatedUtc = replyDraft.CreatedUtc.ToString("O"),
+                UpdatedUtc = replyDraft.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<ReplyDraft>> GetReplyDraftsByOpportunityAsync(string opportunityId, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<ReplyDraftRow>(new CommandDefinition(
+            "SELECT * FROM ReplyDrafts WHERE OpportunityId = @OpportunityId ORDER BY CreatedUtc DESC;",
+            new { OpportunityId = opportunityId },
+            cancellationToken: ct));
+        return rows.Select(r => new ReplyDraft(
+            r.Id, r.OpportunityId, r.ProductId, Enum.Parse<SocialChannel>(r.Channel),
+            r.ReplyText, r.DisclosureText, r.ContentDigestSha256, Enum.Parse<ReviewStatus>(r.ReviewStatus),
+            ParseUtc(r.ReviewedUtc),
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+            DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture))).ToArray();
+    }
+
+    public async Task<PublishingReceipt?> GetPublishingReceiptByKeyAsync(string deduplicationKey, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<PublishingReceiptRow>(new CommandDefinition(
+            "SELECT * FROM PublishingReceipts WHERE DeduplicationKey = @Key;",
+            new { Key = deduplicationKey },
+            cancellationToken: ct));
+        return row == null ? null : MapReceipt(row);
+    }
+
+    public async Task UpsertPublishingReceiptAsync(PublishingReceipt receipt, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO PublishingReceipts (Id, DeduplicationKey, Channel, TargetId, ContentDraftId, ReplyDraftId, Status, RemotePostId, IsDryRun, AttemptedUtc, UpdatedUtc)
+            VALUES (@Id, @DeduplicationKey, @Channel, @TargetId, @ContentDraftId, @ReplyDraftId, @Status, @RemotePostId, @IsDryRun, @AttemptedUtc, @UpdatedUtc)
+            ON CONFLICT(DeduplicationKey) DO UPDATE SET
+                Status = excluded.Status,
+                RemotePostId = excluded.RemotePostId,
+                IsDryRun = excluded.IsDryRun,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                receipt.Id,
+                receipt.DeduplicationKey,
+                Channel = receipt.Channel.ToString(),
+                receipt.TargetId,
+                receipt.ContentDraftId,
+                receipt.ReplyDraftId,
+                Status = receipt.Status.ToString(),
+                receipt.RemotePostId,
+                IsDryRun = receipt.IsDryRun ? 1 : 0,
+                AttemptedUtc = receipt.AttemptedUtc.ToString("O"),
+                UpdatedUtc = receipt.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<PublishingReceipt>> GetPublishingReceiptsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<PublishingReceiptRow>(new CommandDefinition(
+            "SELECT * FROM PublishingReceipts ORDER BY AttemptedUtc DESC;", cancellationToken: ct));
+        return rows.Select(MapReceipt).ToArray();
+    }
+
+    public async Task UpsertAiUsageAsync(AiUsageRecord usage, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO AIUsages (Id, ProviderName, ModelId, PacificDate, HttpRequests, GenerationCalls, CacheHits, InputTokens, OutputTokens, ThoughtTokens, TotalTokens, ReservedTokens, IsExhausted, RetryAfterUtc, UpdatedUtc)
+            VALUES (@Id, @ProviderName, @ModelId, @PacificDate, @HttpRequests, @GenerationCalls, @CacheHits, @InputTokens, @OutputTokens, @ThoughtTokens, @TotalTokens, @ReservedTokens, @IsExhausted, @RetryAfterUtc, @UpdatedUtc)
+            ON CONFLICT(ProviderName, PacificDate) DO UPDATE SET
+                ModelId = excluded.ModelId,
+                HttpRequests = excluded.HttpRequests,
+                GenerationCalls = excluded.GenerationCalls,
+                CacheHits = excluded.CacheHits,
+                InputTokens = excluded.InputTokens,
+                OutputTokens = excluded.OutputTokens,
+                ThoughtTokens = excluded.ThoughtTokens,
+                TotalTokens = excluded.TotalTokens,
+                ReservedTokens = excluded.ReservedTokens,
+                IsExhausted = excluded.IsExhausted,
+                RetryAfterUtc = excluded.RetryAfterUtc,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new
+            {
+                usage.Id,
+                usage.ProviderName,
+                usage.ModelId,
+                usage.PacificDate,
+                usage.HttpRequests,
+                usage.GenerationCalls,
+                usage.CacheHits,
+                usage.InputTokens,
+                usage.OutputTokens,
+                usage.ThoughtTokens,
+                usage.TotalTokens,
+                usage.ReservedTokens,
+                IsExhausted = usage.IsExhausted ? 1 : 0,
+                RetryAfterUtc = FormatUtc(usage.RetryAfterUtc),
+                UpdatedUtc = usage.UpdatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<AiUsageRecord?> GetAiUsageAsync(string providerName, string pacificDate, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<AiUsageRow>(new CommandDefinition(
+            "SELECT * FROM AIUsages WHERE ProviderName = @ProviderName AND PacificDate = @PacificDate;",
+            new { ProviderName = providerName, PacificDate = pacificDate },
+            cancellationToken: ct));
+        if (row == null) return null;
+        return new AiUsageRecord(
+            row.Id, row.ProviderName, row.ModelId, row.PacificDate,
+            row.HttpRequests, row.GenerationCalls, row.CacheHits,
+            row.InputTokens, row.OutputTokens, row.ThoughtTokens, row.TotalTokens, row.ReservedTokens,
+            row.IsExhausted != 0, ParseUtc(row.RetryAfterUtc),
+            DateTimeOffset.Parse(row.UpdatedUtc, CultureInfo.InvariantCulture));
+    }
+
+    public async Task InsertActivityLogAsync(ActivityLogEntry entry, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO ActivityLogs (Id, EventId, CorrelationId, Level, Category, Message, Status, CreatedUtc)
+            VALUES (@Id, @EventId, @CorrelationId, @Level, @Category, @Message, @Status, @CreatedUtc);
+            """,
+            new
+            {
+                entry.Id,
+                entry.EventId,
+                entry.CorrelationId,
+                entry.Level,
+                entry.Category,
+                Message = redactor.Redact(entry.Message),
+                entry.Status,
+                CreatedUtc = entry.CreatedUtc.ToString("O")
+            },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyList<ActivityLogEntry>> GetRecentActivityLogsAsync(int limit = 25, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<ActivityLogRow>(new CommandDefinition(
+            "SELECT * FROM ActivityLogs ORDER BY CreatedUtc DESC LIMIT @Limit;",
+            new { Limit = Math.Clamp(limit, 1, 200) },
+            cancellationToken: ct));
+        return rows.Select(r => new ActivityLogEntry(
+            r.Id, r.EventId, r.CorrelationId, r.Level, r.Category, r.Message, r.Status,
+            DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture))).ToArray();
+    }
+
+    public async Task SetSettingAsync(string key, string? value, DateTimeOffset updatedUtc, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO AppSettings (Key, Value, UpdatedUtc)
+            VALUES (@Key, @Value, @UpdatedUtc)
+            ON CONFLICT(Key) DO UPDATE SET
+                Value = excluded.Value,
+                UpdatedUtc = excluded.UpdatedUtc;
+            """,
+            new { Key = key, Value = value, UpdatedUtc = updatedUtc.ToString("O") },
+            cancellationToken: ct));
+    }
+
+    public async Task<string?> GetSettingAsync(string key, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<string?>(new CommandDefinition(
+            "SELECT Value FROM AppSettings WHERE Key = @Key;",
+            new { Key = key },
+            cancellationToken: ct));
+    }
+
+    public async Task<IReadOnlyDictionary<string, string?>> GetAllSettingsAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var rows = await conn.QueryAsync<(string Key, string? Value)>(new CommandDefinition(
+            "SELECT Key, Value FROM AppSettings ORDER BY Key;", cancellationToken: ct));
+        return rows.ToDictionary(r => r.Key, r => r.Value, StringComparer.Ordinal);
+    }
+
+    public async Task<DatabaseSummary> GetSummaryAsync(CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        var row = await conn.QuerySingleAsync<SummaryRow>(new CommandDefinition(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM Accounts) AS Accounts,
+                (SELECT COUNT(*) FROM Products) AS Products,
+                (SELECT COUNT(*) FROM AffiliateLinks) AS AffiliateLinks,
+                (SELECT COUNT(*) FROM ContentDrafts) AS ContentDrafts,
+                (SELECT COUNT(*) FROM Opportunities) AS Opportunities,
+                (SELECT COUNT(*) FROM ReplyDrafts) AS ReplyDrafts,
+                (SELECT COUNT(*) FROM PublishingReceipts) AS PublishingReceipts,
+                (SELECT COUNT(*) FROM AIUsages) AS AiUsageRecords,
+                (SELECT COUNT(*) FROM ActivityLogs) AS ActivityLogs,
+                (SELECT COUNT(*) FROM AppSettings) AS AppSettings,
+                (SELECT COUNT(*) FROM SchemaMigrations) AS AppliedMigrations;
+            """,
+            cancellationToken: ct));
+
+        return new DatabaseSummary(
+            row.Accounts, row.Products, row.AffiliateLinks, row.ContentDrafts,
+            row.Opportunities, row.ReplyDrafts, row.PublishingReceipts,
+            row.AiUsageRecords, row.ActivityLogs, row.AppSettings, row.AppliedMigrations);
+    }
+
+    private static Product MapProduct(ProductRow r) => new(
+        r.Id, r.ProductKey, r.Marketplace, r.SourceUrl, r.Title, r.Category, r.ImageUrl,
+        Enum.Parse<MetadataStatus>(r.MetadataStatus), r.Notes,
+        DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+
+    private static ContentDraft MapContentDraft(ContentDraftRow r) => new(
+        r.Id, r.ProductId, Enum.Parse<SocialChannel>(r.Channel), r.TitleIntro, r.BodyText, r.DisclosureText,
+        r.MediaKey, r.ContentDigestSha256, Enum.Parse<ReviewStatus>(r.ReviewStatus), r.IsDryRun != 0,
+        ParseUtc(r.ReviewedUtc),
+        DateTimeOffset.Parse(r.CreatedUtc, CultureInfo.InvariantCulture),
+        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+
+    private static PublishingReceipt MapReceipt(PublishingReceiptRow r) => new(
+        r.Id, r.DeduplicationKey, Enum.Parse<SocialChannel>(r.Channel), r.TargetId,
+        r.ContentDraftId, r.ReplyDraftId, Enum.Parse<PublishingStatus>(r.Status),
+        r.RemotePostId, r.IsDryRun != 0,
+        DateTimeOffset.Parse(r.AttemptedUtc, CultureInfo.InvariantCulture),
+        DateTimeOffset.Parse(r.UpdatedUtc, CultureInfo.InvariantCulture));
+
+    private static string? FormatUtc(DateTimeOffset? value) => value?.ToString("O");
+    private static DateTimeOffset? ParseUtc(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
+
+    private static string? FormatDecimal(decimal? value) =>
+        value?.ToString(CultureInfo.InvariantCulture);
+    private static decimal? ParseDecimal(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : decimal.Parse(value, CultureInfo.InvariantCulture);
+
+    private sealed class AccountRow
+    {
+        public string Id { get; set; } = "";
+        public string Platform { get; set; } = "";
+        public string? ExternalAccountId { get; set; }
+        public string? DisplayName { get; set; }
+        public string ConnectionStatus { get; set; } = "";
+        public string? CredentialKey { get; set; }
+        public string? TokenExpiresUtc { get; set; }
+        public string? LastVerifiedUtc { get; set; }
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class ProductRow
+    {
+        public string Id { get; set; } = "";
+        public string ProductKey { get; set; } = "";
+        public string Marketplace { get; set; } = "";
+        public string SourceUrl { get; set; } = "";
+        public string? Title { get; set; }
+        public string? Category { get; set; }
+        public string? ImageUrl { get; set; }
+        public string MetadataStatus { get; set; } = "";
+        public string? Notes { get; set; }
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class AffiliateLinkRow
+    {
+        public string Id { get; set; } = "";
+        public string ProductId { get; set; } = "";
+        public string ProviderName { get; set; } = "";
+        public string OriginalUrl { get; set; } = "";
+        public string? ConvertedUrl { get; set; }
+        public string? CommissionPercent { get; set; }
+        public string? EstimatedCommissionVnd { get; set; }
+        public string AttributionStatus { get; set; } = "";
+        public string EligibilityStatus { get; set; } = "";
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class ContentDraftRow
+    {
+        public string Id { get; set; } = "";
+        public string ProductId { get; set; } = "";
+        public string Channel { get; set; } = "";
+        public string? TitleIntro { get; set; }
+        public string BodyText { get; set; } = "";
+        public string DisclosureText { get; set; } = "";
+        public string? MediaKey { get; set; }
+        public string ContentDigestSha256 { get; set; } = "";
+        public string ReviewStatus { get; set; } = "";
+        public int IsDryRun { get; set; }
+        public string? ReviewedUtc { get; set; }
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class OpportunityRow
+    {
+        public string Id { get; set; } = "";
+        public string SourceType { get; set; } = "";
+        public string? SourceExternalId { get; set; }
+        public string PromptSummary { get; set; } = "";
+        public string Intent { get; set; } = "";
+        public string? MatchedProductId { get; set; }
+        public string Status { get; set; } = "";
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class ReplyDraftRow
+    {
+        public string Id { get; set; } = "";
+        public string OpportunityId { get; set; } = "";
+        public string? ProductId { get; set; }
+        public string Channel { get; set; } = "";
+        public string ReplyText { get; set; } = "";
+        public string DisclosureText { get; set; } = "";
+        public string ContentDigestSha256 { get; set; } = "";
+        public string ReviewStatus { get; set; } = "";
+        public string? ReviewedUtc { get; set; }
+        public string CreatedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class PublishingReceiptRow
+    {
+        public string Id { get; set; } = "";
+        public string DeduplicationKey { get; set; } = "";
+        public string Channel { get; set; } = "";
+        public string TargetId { get; set; } = "";
+        public string? ContentDraftId { get; set; }
+        public string? ReplyDraftId { get; set; }
+        public string Status { get; set; } = "";
+        public string? RemotePostId { get; set; }
+        public int IsDryRun { get; set; }
+        public string AttemptedUtc { get; set; } = "";
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class AiUsageRow
+    {
+        public string Id { get; set; } = "";
+        public string ProviderName { get; set; } = "";
+        public string ModelId { get; set; } = "";
+        public string PacificDate { get; set; } = "";
+        public int HttpRequests { get; set; }
+        public int GenerationCalls { get; set; }
+        public int CacheHits { get; set; }
+        public long InputTokens { get; set; }
+        public long OutputTokens { get; set; }
+        public long ThoughtTokens { get; set; }
+        public long TotalTokens { get; set; }
+        public long ReservedTokens { get; set; }
+        public int IsExhausted { get; set; }
+        public string? RetryAfterUtc { get; set; }
+        public string UpdatedUtc { get; set; } = "";
+    }
+
+    private sealed class ActivityLogRow
+    {
+        public string Id { get; set; } = "";
+        public string EventId { get; set; } = "";
+        public string? CorrelationId { get; set; }
+        public string Level { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string Message { get; set; } = "";
+        public string? Status { get; set; }
+        public string CreatedUtc { get; set; } = "";
+    }
+
+    private sealed class SummaryRow
+    {
+        public int Accounts { get; set; }
+        public int Products { get; set; }
+        public int AffiliateLinks { get; set; }
+        public int ContentDrafts { get; set; }
+        public int Opportunities { get; set; }
+        public int ReplyDrafts { get; set; }
+        public int PublishingReceipts { get; set; }
+        public int AiUsageRecords { get; set; }
+        public int ActivityLogs { get; set; }
+        public int AppSettings { get; set; }
+        public int AppliedMigrations { get; set; }
+    }
+}

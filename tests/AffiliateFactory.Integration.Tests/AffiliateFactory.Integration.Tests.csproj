@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AffiliateFactory.Core\AffiliateFactory.Core.csproj" />
+    <ProjectReference Include="..\..\src\AffiliateFactory.Application\AffiliateFactory.Application.csproj" />
+    <ProjectReference Include="..\..\src\AffiliateFactory.Infrastructure\AffiliateFactory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AffiliateFactory.Worker\AffiliateFactory.Worker.csproj" />
+    <ProjectReference Include="..\..\src\AffiliateFactory.Desktop\AffiliateFactory.Desktop.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="Serilog" Version="4.3.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

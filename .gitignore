@@ -1,11 +1,17 @@
-# Keep a small explicit source allowlist for this investigation.
+# Explicit source allowlist for Jcool Affiliate Factory.
 /*
 !/.gitignore
 !/.gitattributes
 !/README.md
 !/AGENTS.md
+!/JcoolAffiliateFactory.sln
 !/docs/
+!/design_UI/
 !/prototypes/
+!/src/
+!/tests/
+
+# Docs allowlist
 docs/*
 !docs/*.md
 !docs/T01-THREADS.html
@@ -13,6 +19,27 @@ docs/*
 !docs/t01-hangers.png
 !docs/t01-mouse.png
 !docs/t01-bottle.png
+!docs/t02-desktop-smoke.png
+
+# UI design placeholders
+design_UI/*
+!design_UI/*.md
+
+# Production source & test allowlist
+src/**
+!src/*/
+!src/*/*/
+!src/**/*.cs
+!src/**/*.csproj
+!src/**/*.xaml
+
+tests/**
+!tests/*/
+!tests/*/*/
+!tests/**/*.cs
+!tests/**/*.csproj
+
+# Reference prototypes allowlist
 prototypes/**
 !prototypes/T00/
 !prototypes/T00.Tests/
@@ -26,11 +53,18 @@ prototypes/**
 !prototypes/T01/*.csproj
 !prototypes/T01.Tests/*.cs
 !prototypes/T01.Tests/*.csproj
+
+# Build outputs, runtime databases, secrets, logs, and browser profiles
 **/bin/
 **/obj/
 **/TestResults/
 **/.env*
 **/*.[dD][pP][aA][pP][iI]
+**/*.[dD][pP][aA][pP][iI].lock
+**/*.[dD][bB]
+**/*.[dD][bB]-wal
+**/*.[dD][bB]-shm
+**/*.sqlite*
 **/*.log
 **/*.local.*
 **/secrets.*
