@@ -134,7 +134,11 @@ public sealed class ContentViewModel : PageViewModelBase
     private bool includeArchivedHistory;
     private ContentDraftRowViewModel? selectedHistoryDraft;
 
+    public ThreadsPublisherViewModel Publisher { get; }
+    public AsyncRelayCommand SendToThreads { get; }
+
     public ContentViewModel(
+        ThreadsPublisherViewModel publisher,
         AIContentService contentService,
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
@@ -143,6 +147,14 @@ public sealed class ContentViewModel : PageViewModelBase
         IShellFeedbackService feedback)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Content))
     {
+        Publisher = publisher;
+        SendToThreads = new AsyncRelayCommand(async () =>
+        {
+            if (ActiveDraft?.Draft.Channel != SocialChannel.Threads || IsGenerating || !Publisher.Idle) return;
+            await SaveEditsAsync();
+            if (EditError != null || ActiveDraft == null) return;
+            ActiveTabIndex = 2;
+        }, () => ActiveDraft?.Draft.Channel == SocialChannel.Threads && !IsGenerating, HandleActionError);
         this.contentService = contentService;
         this.productService = productService;
         this.affiliateLinkService = affiliateLinkService;
@@ -239,7 +251,15 @@ public sealed class ContentViewModel : PageViewModelBase
     public RelayCommand OpenProductsScreenCommand { get; }
     public RelayCommand OpenHistoryDraftInEditorCommand { get; }
 
-    public int ActiveTabIndex { get => activeTabIndex; set => SetProperty(ref activeTabIndex, value); }
+    public int ActiveTabIndex
+    {
+        get => activeTabIndex;
+        set
+        {
+            if (SetProperty(ref activeTabIndex, value) && value == 2)
+                _ = Publisher.LoadAsync(ActiveDraft?.Draft.Channel == SocialChannel.Threads ? ActiveDraft.Id : null);
+        }
+    }
 
     public string ProductSearchQuery
     {
@@ -325,6 +345,7 @@ public sealed class ContentViewModel : PageViewModelBase
                 CancelGenerationCommand.NotifyCanExecuteChanged();
                 RegenerateCommand.NotifyCanExecuteChanged();
                 SaveEditsCommand.NotifyCanExecuteChanged();
+                SendToThreads.NotifyCanExecuteChanged();
                 ApproveDraftCommand.NotifyCanExecuteChanged();
                 RejectDraftCommand.NotifyCanExecuteChanged();
                 ToggleArchiveDraftCommand.NotifyCanExecuteChanged();
@@ -381,6 +402,7 @@ public sealed class ContentViewModel : PageViewModelBase
                 OnPropertyChanged(nameof(IsActiveDraftAffiliateBlocked));
                 OnPropertyChanged(nameof(ArchiveButtonLabel));
                 SaveEditsCommand.NotifyCanExecuteChanged();
+                SendToThreads.NotifyCanExecuteChanged();
                 ApproveDraftCommand.NotifyCanExecuteChanged();
                 RejectDraftCommand.NotifyCanExecuteChanged();
                 ToggleArchiveDraftCommand.NotifyCanExecuteChanged();
@@ -495,6 +517,8 @@ public sealed class ContentViewModel : PageViewModelBase
     protected override async Task LoadCoreAsync(CancellationToken ct)
     {
         await RefreshUsageHeaderAsync(ct);
+        if (ActiveTabIndex == 2 && Publisher.Idle)
+            await Publisher.LoadAsync(Publisher.Source?.Draft?.Id);
 
         var products = await productService.QueryProductsAsync(includeArchived: false, ct: ct);
         var prevProductId = SelectedCatalogProduct?.Product.Id;

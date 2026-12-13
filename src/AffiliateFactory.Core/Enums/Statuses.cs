@@ -147,7 +147,12 @@ public enum PublishingStatus
     Pending,
     Published,
     NeedsReconciliation,
-    DryRunLogged
+    DryRunLogged,
+    Publishing,
+    Failed,
+    OutcomeUnknown,
+    PermissionRequired,
+    Blocked
 }
 
 public enum WorkerJobState

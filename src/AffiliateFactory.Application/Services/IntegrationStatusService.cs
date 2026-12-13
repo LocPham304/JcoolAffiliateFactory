@@ -35,7 +35,7 @@ public sealed class IntegrationStatusService(
             "Threads (Official Threads API)",
             threadsAcc,
             threadsGrant,
-            "Adapter OAuth + PKCE + State · T04 chỉ xác thực kết nối, chưa đăng bài",
+            "OAuth · kiểm tra quyền đăng riêng tại D02 hoặc D06",
             "Cần Meta App, Redirect HTTPS và tài khoản Threads Tester (threads_basic, threads_content_publish).");
 
         var fbAcc = accounts.GetValueOrDefault(PlatformType.Facebook);
@@ -149,9 +149,9 @@ public sealed class IntegrationStatusService(
             return new IntegrationStatusItem(
                 component,
                 IntegrationCapabilityStatus.Verified,
-                "ĐÃ KẾT NỐI (CHƯA ĐĂNG BÀI)",
+                "ĐÃ XÁC MINH DANH TÍNH",
                 mode,
-                $"Đã xác minh {account.DisplayName} lúc {account.LastVerifiedUtc:yyyy-MM-dd HH:mm} UTC. T04 chưa bật đăng bài.");
+                $"Đã xác minh {account.DisplayName} lúc {account.LastVerifiedUtc:yyyy-MM-dd HH:mm} UTC. Quyền đăng kiểm tra riêng.");
         }
 
         return new IntegrationStatusItem(

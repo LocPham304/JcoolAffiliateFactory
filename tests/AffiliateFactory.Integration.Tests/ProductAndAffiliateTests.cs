@@ -311,6 +311,10 @@ public sealed class ProductAndAffiliateTests : IDisposable
                     EligibilityStatus TEXT NOT NULL, CreatedUtc TEXT NOT NULL, UpdatedUtc TEXT NOT NULL,
                     FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
                 );
+                CREATE TABLE PublishingReceipts (
+                    Id TEXT PRIMARY KEY, DeduplicationKey TEXT UNIQUE, Channel TEXT, TargetId TEXT, ContentDraftId TEXT,
+                    ReplyDraftId TEXT, Status TEXT, RemotePostId TEXT, IsDryRun INTEGER, AttemptedUtc TEXT, UpdatedUtc TEXT
+                );
                 CREATE TABLE ContentDrafts (
                     Id TEXT PRIMARY KEY NOT NULL, ProductId TEXT NOT NULL, Channel TEXT NOT NULL,
                     TitleIntro TEXT NULL, BodyText TEXT NOT NULL, DisclosureText TEXT NOT NULL, MediaKey TEXT NULL,
@@ -334,7 +338,8 @@ public sealed class ProductAndAffiliateTests : IDisposable
         var initializer = new SqliteDatabaseInitializer(factory, TimeProvider.System);
         await initializer.InitializeAsync();
         var migrations = await initializer.GetAppliedMigrationsAsync();
-        Assert.Equal(5, migrations.Count);
+        Assert.Equal(6, migrations.Count);
+        Assert.Contains("006_ThreadsPublisher", migrations);
         Assert.Contains("005_ProductScoring", migrations);
         Assert.Contains("002_ProductCatalogAndAffiliateLinks", migrations);
         Assert.Contains("003_ContentStudioDrafts", migrations);

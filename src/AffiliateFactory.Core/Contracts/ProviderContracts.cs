@@ -133,6 +133,7 @@ public sealed class SocialGrant
 {
     public string Token { get; set; } = "";
     public DateTimeOffset ExpiresUtc { get; set; }
+    public DateTimeOffset? LongLivedSinceUtc { get; set; }
 }
 
 public enum MetaIssue
@@ -144,7 +145,9 @@ public enum MetaIssue
     ApiFailure,
     BadCallback,
     NoPage,
-    NotReady
+    NotReady,
+    InvalidContent,
+    Ambiguous
 }
 
 public sealed class MetaException(MetaIssue issue) : Exception(issue.ToString())
@@ -166,11 +169,14 @@ public sealed record ThreadsAuthorizationSession(
     string CodeVerifier,
     string CodeChallenge,
     string AuthorizationUrl,
-    DateTimeOffset ExpiresUtc);
+    DateTimeOffset ExpiresUtc)
+{
+    public override string ToString() => "Threads OAuth [REDACTED]";
+}
 
 public interface IThreadsAccountAdapter : ISocialPublisher
 {
-    ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = true);
+    ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = false);
     Task<SocialTarget> CompleteAuthorizationAsync(ThreadsAuthorizationSession session, string callbackUrl, string appSecret, CancellationToken ct);
     Task<RevocationResult> DisconnectAsync(CancellationToken ct);
 }

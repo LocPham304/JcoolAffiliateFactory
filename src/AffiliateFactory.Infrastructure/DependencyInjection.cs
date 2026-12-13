@@ -69,6 +69,9 @@ public static class DependencyInjection
         services.AddSingleton<ProductScoringService>();
         services.AddSingleton<ProductEvaluationService>();
         services.AddSingleton<PublishingService>();
+        services.AddSingleton<IThreadsGateway>(sp => sp.GetRequiredService<ThreadsClient>());
+        services.AddSingleton<IThreadsJournal, SqliteThreadsJournal>();
+        services.AddSingleton<ThreadsPublishingService>();
         services.AddSingleton<DraftReviewService>();
         services.AddSingleton<IntegrationStatusService>();
         services.AddSingleton<AppBootstrapService>();

@@ -228,10 +228,12 @@ public sealed class AccountManagerTests : IDisposable
         Assert.Equal(ConnectionStatus.ManualOnly, muasam.Status);
         Assert.Equal("Chờ xác nhận nhà cung cấp", muasam.Notes);
 
-        // Threads OAuth with PKCE + State -> Connected -> Expired on 401 -> Disconnect
+        // Threads OAuth with State -> Connected -> Expired on 401 -> Disconnect
         var session = await manager.BeginThreadsOAuthAsync("123456", "https://example.invalid/threads/cb");
-        Assert.Contains("code_challenge=", session.AuthorizationUrl);
-        Assert.Contains("code_challenge_method=S256", session.AuthorizationUrl);
+        Assert.DoesNotContain("code_challenge=", session.AuthorizationUrl);
+        var optIn = new ThreadsLogin("123456", session.RedirectUri, usePkce: true);
+        Assert.Contains("code_challenge=", optIn.AuthorizationUrl);
+        Assert.Contains("code_challenge_method=S256", optIn.AuthorizationUrl);
         var state = HttpUtility.ParseQueryString(new Uri(session.AuthorizationUrl).Query)["state"];
         var target = await manager.CompleteThreadsOAuthAsync(session, $"https://example.invalid/threads/cb?code=abc&state={state}", "app-secret", default);
         Assert.Equal("777", target.Id);

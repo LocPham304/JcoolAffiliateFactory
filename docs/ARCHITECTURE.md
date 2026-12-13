@@ -18,7 +18,7 @@ JcoolAffiliateFactory/
 ├── src/
 │   ├── AffiliateFactory.Core/           # Thực thể miền, enum trạng thái, hợp đồng, kiểm tra hợp lệ (không phụ thuộc tầng ngoài)
 │   ├── AffiliateFactory.Application/    # AiEngine, AIContentService, PromptTemplateLibrary, ProductHunterService, AccountManagerService, ProductService, AffiliateLinkService, PublishingService, DraftReviewService, AppBootstrapService
-│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–005), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
+│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–006), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
 │   ├── AffiliateFactory.Worker/         # BackgroundExecutionService (IWorkerCoordinator), hủy bằng CancellationToken, cô lập lỗi
 │   └── AffiliateFactory.Desktop/        # WPF views, ViewModels, MVVM nhẹ, NavigationService, DI composition root, xử lý ngoại lệ toàn cục
 ├── tests/
@@ -26,8 +26,8 @@ JcoolAffiliateFactory/
 │   ├── AffiliateFactory.Application.Tests/
 │   └── AffiliateFactory.Integration.Tests/
 ├── prototypes/                          # Tham chiếu kỹ thuật T00 và T01 được bảo toàn
-├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T08 reports
-└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T08)
+├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T09 reports
+└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T09)
 ```
 
 Chiều phụ thuộc một chiều (không vòng lặp):
@@ -62,3 +62,10 @@ Chiều phụ thuộc một chiều (không vòng lặp):
 - `ProductScoringService` ghép ảnh chụp dữ liệu trong bộ nhớ từ IAppRepository và IScoringStore. SHA-256 bao gồm loại đối tượng, metadata, link được xét, nhu cầu, hồ sơ và trạng thái còn hạn. Đọc và chấm chạy ngoài luồng giao diện, có CancellationToken. `SqliteScoringStore` lưu các thay đổi trong SQLite, D01 dùng điểm còn hiệu lực.
 - `ProductEvaluationService` kiểm tra lại dấu vân tay trước mỗi mục đã chọn, dùng mẫu JSON nhúng và danh sách gợi ý giới hạn, kiểm định lại cả khi đọc cache. D06 và T08 đi qua cùng `AIContentService.GenerateValidatedAsync`, dùng một SemaphoreSlim trong tiến trình, IAIProvider, bộ đếm DPAPI, cache 30 phút và AIUsages. Không sinh AI khi nhập, mở tab hay chấm cục bộ.
 - ScoringViewModel trong D03 điều khiển chọn lô, xác nhận, hủy, cấu hình và xem lịch sử. Chuyển D06 chỉ chọn sản phẩm trong kho. Quyền link, kiểm định nội dung và duyệt nháp tiếp tục theo D04/D06.
+
+## 6. Đăng Threads thủ công T09
+
+- D02 dùng AccountManagerService, ThreadsClient và PasswordBox. Chỉ đăng nhập qua trình duyệt do người vận hành điều khiển. Phiên mã ủy quyền có state ngẫu nhiên, ràng buộc redirect và thời hạn 10 phút. Chỉ sau khi danh tính khớp mới ghi DPAPI CurrentUser. Kiểm tra hạn mức là bước kiểm tra quyền riêng. Không lưu App Secret. [Cấu hình và thu hồi](THREADS-SETUP.md).
+- D06 dùng ThreadsPublisherViewModel và ThreadsPublishingService. ThreadsText kiểm tra lại D03, D04, bản gốc D06, SHA-256, giới hạn và câu công khai. ApprovedForPublishing là đối tượng một lần trong bộ nhớ, ràng buộc tài khoản, phiên bản nguồn và văn bản cuối. Chỉnh sửa hủy duyệt. ApprovedDryOnly không cấp quyền xuất bản. Không đưa yêu cầu vào Worker.
+- IThreadsGateway mở phiên cho một danh tính, kiểm tra token không đổi trước mỗi yêu cầu. Giao diện ISocialPublisher cũ không mang được xác nhận và biên nhận giữa hai bước nên khóa lối đăng Threads cũ. Chỉ gửi lệnh công bố sau xác nhận trên WPF, kiểm tra quyền, giữ chỗ duy nhất, chờ container sẵn sàng và kiểm định lại. Không thử lại POST sau lỗi.
+- IThreadsJournal dùng SQLite và Dapper. Ghi container, ID, rồi đọc lại bài để xác nhận. Lỗi sau khi gửi mà không rõ kết quả giữ khóa và cho phép đối soát chỉ đọc. D01 tổng hợp từ kho cục bộ và ActivityLogs. [Chi tiết dữ liệu](DATABASE.md) · [Kết quả và giới hạn](T09-REPORT.md).

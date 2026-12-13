@@ -1,6 +1,7 @@
 <UserControl x:Class="AffiliateFactory.Desktop.Views.ContentView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:AffiliateFactory.Desktop.Views"
              xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
     <UserControl.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
@@ -14,7 +15,12 @@
         </Grid.RowDefinitions>
 
         <!-- AI Usage & Free Tier Status Strip -->
-        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,12">
+        <Border Grid.Row="0" Padding="12,10" Margin="0,0,0,12">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+                    <Style.Triggers><DataTrigger Binding="{Binding ActiveTabIndex}" Value="2"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                </Style>
+            </Border.Style>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -298,6 +304,7 @@
                                                 Command="{Binding RegenerateCommand}" Margin="0,0,8,6" />
                                         <Button Content="{Binding ArchiveButtonLabel}" Style="{StaticResource SecondaryButtonStyle}"
                                                 Command="{Binding ToggleArchiveDraftCommand}" Margin="0,0,8,6" />
+                                        <Button Content="Lưu và chuyển sang Threads" Command="{Binding SendToThreads}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6"/>
                                         <Button Content="Sao chép nội dung" Style="{StaticResource SecondaryButtonStyle}"
                                                 AutomationProperties.AutomationId="CopyReviewedContentButton"
                                                 Command="{Binding CopyReviewedContentCommand}" Margin="0,0,0,6" />
@@ -450,6 +457,9 @@
                         </Border>
                     </Grid>
                 </Grid>
+            </TabItem>
+            <TabItem Header="Đăng Threads">
+                <views:ThreadsPublisherView DataContext="{Binding Publisher}"/>
             </TabItem>
         </TabControl>
     </Grid>

@@ -190,7 +190,7 @@
                                 CornerRadius="{StaticResource RadiusSmall}"
                                 Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVis}}">
                             <StackPanel>
-                                <TextBlock Text="Giai đoạn T08 · Đánh giá" FontSize="11.5" FontWeight="SemiBold" />
+                                <TextBlock Text="Giai đoạn T09 · Threads" FontSize="11.5" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding AppVersion}" FontSize="11.5" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
@@ -365,8 +365,9 @@
                         Padding="20">
                     <StackPanel>
                         <TextBlock Text="{Binding Feedback.ActiveDialog.Title}" FontSize="15" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding Feedback.ActiveDialog.Message}" FontSize="13" Foreground="{StaticResource SecondaryTextBrush}"
-                                   TextWrapping="Wrap" Margin="0,10,0,18" />
+                        <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,10,0,18">
+                            <TextBlock Text="{Binding Feedback.ActiveDialog.Message}" FontSize="13" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                        </ScrollViewer>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="{Binding Feedback.ActiveDialog.CancelLabel}"
                                     Style="{StaticResource SecondaryButtonStyle}"

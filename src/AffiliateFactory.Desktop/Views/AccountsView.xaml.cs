@@ -26,6 +26,19 @@ public partial class AccountsView : UserControl
         await vm.CompleteThreadsOAuthFromBoxesAsync(callback, secret);
     }
 
+    private async void OnRefreshThreads(object sender, RoutedEventArgs e)
+    {
+        var token = ThreadsLongBox.Password;
+        ThreadsLongBox.Clear();
+        if (DataContext is AccountsViewModel vm) await vm.RefreshThreadsAsync(token);
+    }
+
+    private void OnManageThreads(object sender, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://www.threads.com/settings/account") { UseShellExecute = true }); }
+        catch { MessageBox.Show("Mở Threads → Tài khoản → Quyền trên trang web để thu hồi."); }
+    }
+
     private async void OnDiscoverFacebookPagesClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not AccountsViewModel vm) return;

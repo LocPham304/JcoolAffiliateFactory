@@ -144,7 +144,7 @@ public sealed class AccountManagerService(
                 threadsStatus,
                 threadsGrant != null,
                 threadsAcc?.ExternalAccountId != null ? $"@{threadsAcc.DisplayName} ({threadsAcc.ExternalAccountId})" : "Chưa kết nối tài khoản",
-                "Official Threads API (OAuth + PKCE + State) · T04 chỉ xác thực kết nối, chưa đăng bài",
+                ThreadsPermissionLabel,
                 threadsAcc?.LastVerifiedUtc,
                 threadsGrant?.ExpiresUtc ?? threadsAcc?.TokenExpiresUtc,
                 lastErrors.GetValueOrDefault(PlatformType.Threads)),
@@ -512,7 +512,7 @@ public sealed class AccountManagerService(
         if (!Uri.TryCreate(redirectUri?.Trim(), UriKind.Absolute, out var uri))
             throw new MetaException(MetaIssue.BadCallback);
 
-        var session = threadsAdapter.CreateAuthorizationSession(appId.Trim(), uri, usePkce: true);
+        var session = threadsAdapter.CreateAuthorizationSession(appId.Trim(), uri, usePkce: false);
         var now = clock.GetUtcNow();
         await repository.SetSettingAsync(AccountSettingKeys.ThreadsAppId, session.AppId, now, ct);
         await repository.SetSettingAsync(AccountSettingKeys.ThreadsRedirectUri, session.RedirectUri.AbsoluteUri, now, ct);
@@ -521,7 +521,7 @@ public sealed class AccountManagerService(
             "THREADS_OAUTH_STARTED",
             "Information",
             "Accounts",
-            "Đã tạo phiên OAuth Threads (kèm state 256-bit và PKCE S256). Đợi người vận hành đăng nhập thủ công trên trình duyệt.",
+            "Đã tạo phiên OAuth Threads (state 256-bit, một lần). Đợi người vận hành đăng nhập thủ công trên trình duyệt.",
             "CONNECTING",
             ct);
 
@@ -535,6 +535,7 @@ public sealed class AccountManagerService(
         CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
+        ThreadsQuota = null;
         await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, null, "Threads (Đang xác thực OAuth...)",
             ConnectionStatus.Connecting, "oauth:threads", null, null, now, ct);
         RaiseChanged();
@@ -562,28 +563,89 @@ public sealed class AccountManagerService(
                 "THREADS_CONNECTED",
                 "Information",
                 "Accounts",
-                $"Đã xác thực tài khoản Threads (ID {target.Id}) và lưu token mã hóa DPAPI. Chưa đăng bài trong T04.",
+                "Đã xác thực danh tính Threads và lưu phiên DPAPI. Quyền đăng kiểm tra riêng.",
                 "CONNECTED",
                 ct);
 
             RaiseChanged();
             return target;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             var status = MapMetaFailure(ex);
-            var safe = redactor.Redact(ex.Message);
+            var safe = ThreadsFailure(ex);
             lastErrors[PlatformType.Threads] = safe;
             await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, null, "Threads (Chưa xác thực)",
                 status, "oauth:threads", null, null, clock.GetUtcNow(), CancellationToken.None);
             await LogAsync("THREADS_OAUTH_FAILED", "Warning", "Accounts", $"Xác thực Threads thất bại ({status}): {safe}", status.ToString(), CancellationToken.None);
             RaiseChanged();
+            if (ex is OperationCanceledException or MetaException) throw;
+            throw new MetaException(MetaIssue.ApiFailure);
+        }
+    }
+
+    public ThreadsQuota? ThreadsQuota { get; private set; }
+    public string ThreadsPermissionLabel => ThreadsQuota?.Label ?? "Chưa xác minh quyền threads_content_publish";
+    public static string ThreadsFailure(Exception ex) => ex switch
+    {
+        MetaException { Issue: MetaIssue.BadCallback } => "Callback không đúng, hết hạn hoặc đã dùng. Tạo phiên mới.",
+        MetaException { Issue: MetaIssue.NotConnected or MetaIssue.Expired } => "Thiếu phiên hoặc phiên hết hạn. Kết nối lại D02.",
+        MetaException { Issue: MetaIssue.Denied } => "Meta từ chối quyền hoặc sai tài khoản. Kiểm tra tester và threads_content_publish.",
+        MetaException { Issue: MetaIssue.RateLimited } => "Đạt hạn mức Threads. Chờ Meta cho phép rồi kiểm tra lại.",
+        MetaException { Issue: MetaIssue.InvalidContent } => "Meta từ chối dữ liệu hoặc báo bài trùng.",
+        MetaException { Issue: MetaIssue.NotReady } => "Chưa đủ điều kiện. Phiên ngắn cần đăng nhập lại, phiên dài phải còn hạn và đủ 24 giờ.",
+        OperationCanceledException => "Đã hủy hoặc hết thời gian chờ.",
+        _ => "Không thể xác minh với Threads. Kiểm tra mạng và cấu hình D02."
+    };
+
+    public async Task<(IThreadsSession Session, ThreadsQuota Quota)> CheckPublishingAsync(string expectedId, CancellationToken ct)
+    {
+        ThreadsQuota = null;
+        if (threadsAdapter is not IThreadsGateway gateway) throw new MetaException(MetaIssue.NotConnected);
+        var account = (await GetAllAccountsAsync(ct)).Single(a => a.Platform == PlatformType.Threads);
+        if (account.Status != ConnectionStatus.Connected || account.ExternalAccountId != expectedId)
+            throw new MetaException(MetaIssue.NotConnected);
+        try
+        {
+            var session = await gateway.OpenAsync(expectedId, ct);
+            var quota = await session.CheckQuotaAsync(ct);
+            ThreadsQuota = quota;
+            return (session, quota);
+        }
+        catch (MetaException ex) when (ex.Issue == MetaIssue.Expired)
+        {
+            await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, expectedId, account.DisplayName,
+                ConnectionStatus.Expired, "oauth:threads", account.TokenExpiresUtc, account.LastVerifiedUtc,
+                clock.GetUtcNow(), CancellationToken.None);
             throw;
         }
+        finally { RaiseChanged(); }
+    }
+
+    internal async Task InvalidateThreadsPermissionAsync(string accountId, bool expired)
+    {
+        ThreadsQuota = null;
+        var account = (await GetAllAccountsAsync()).Single(a => a.Platform == PlatformType.Threads);
+        if (expired && account.ExternalAccountId == accountId && account.Status == ConnectionStatus.Connected)
+            await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, accountId, account.DisplayName,
+                ConnectionStatus.Expired, "oauth:threads", account.TokenExpiresUtc, account.LastVerifiedUtc,
+                clock.GetUtcNow(), CancellationToken.None);
+        RaiseChanged();
+    }
+
+    public async Task RefreshThreadsAsync(string? longLivedToken, CancellationToken ct)
+    {
+        var account = (await GetAllAccountsAsync(ct)).Single(a => a.Platform == PlatformType.Threads);
+        if (threadsAdapter is not IThreadsGateway gateway || account.ExternalAccountId == null)
+            throw new MetaException(MetaIssue.NotConnected);
+        await gateway.RefreshAsync(account.ExternalAccountId, longLivedToken, ct);
+        var current = await VerifyThreadsConnectionAsync(ct);
+        if (current.Status != ConnectionStatus.Connected) throw new MetaException(MetaIssue.NotConnected);
     }
 
     public async Task<AccountOverview> VerifyThreadsConnectionAsync(CancellationToken ct = default)
     {
+        ThreadsQuota = null;
         var grant = credentialStore.ReadGrant(SocialChannel.Threads);
         if (grant == null)
         {
@@ -601,12 +663,12 @@ public sealed class AccountManagerService(
             lastErrors[PlatformType.Threads] = null;
             await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, target.Id, target.Name,
                 ConnectionStatus.Connected, "oauth:threads", grant.ExpiresUtc, now, now, ct);
-            await LogAsync("THREADS_VERIFY_OK", "Information", "Accounts", $"Xác minh kết nối Threads thành công (ID {target.Id}).", "CONNECTED", ct);
+            await LogAsync("THREADS_VERIFY_OK", "Information", "Accounts", "Xác minh kết nối Threads thành công.", "CONNECTED", ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             var status = MapMetaFailure(ex);
-            var safe = redactor.Redact(ex.Message);
+            var safe = ThreadsFailure(ex);
             lastErrors[PlatformType.Threads] = safe;
             await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, null, "Threads (Cần kiểm tra lại)",
                 status, "oauth:threads", grant.ExpiresUtc, null, clock.GetUtcNow(), CancellationToken.None);
@@ -619,6 +681,7 @@ public sealed class AccountManagerService(
 
     public async Task<RevocationResult> DisconnectThreadsAsync(CancellationToken ct = default)
     {
+        ThreadsQuota = null;
         var result = await threadsAdapter.DisconnectAsync(ct);
         lastErrors[PlatformType.Threads] = null;
         await SaveAccountStateAsync(ThreadsAccountId, PlatformType.Threads, null, "Threads (Chờ Meta App)",

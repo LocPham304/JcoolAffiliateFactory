@@ -282,6 +282,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         }
     }
 
+    public string ThreadsPermission => accountManager.ThreadsPermissionLabel;
     public string ThreadsStatusLabel => ProviderCardViewModel.FormatStatus(ThreadsStatus);
     public string ThreadsStatusSeverity => ProviderCardViewModel.MapSeverity(ThreadsStatus);
     public string ThreadsAppId { get => threadsAppId; set => SetProperty(ref threadsAppId, value); }
@@ -356,17 +357,19 @@ public sealed class AccountsViewModel : PageViewModelBase
         ClearPanelMessages();
         if (activeThreadsSession == null)
         {
-            PanelErrorMessage = "Hãy tạo URL OAuth Threads (PKCE + State) trước khi hoàn tất kết nối.";
+            PanelErrorMessage = "Hãy tạo URL OAuth Threads trước khi hoàn tất kết nối.";
             return;
         }
 
         await RunCancellableAsync("Đang đổi mã OAuth và xác minh tài khoản Threads...", async ct =>
         {
-            var target = await accountManager.CompleteThreadsOAuthAsync(activeThreadsSession, callbackUrl, appSecret, ct);
+            var session = activeThreadsSession;
             activeThreadsSession = null;
             ThreadsAuthorizationUrl = "";
+            var target = await accountManager.CompleteThreadsOAuthAsync(session, callbackUrl, appSecret, ct);
             await RefreshAsync();
-            PanelSuccessMessage = $"Đã kết nối tài khoản Threads @{target.Name} (ID {target.Id}). T04 chưa bật đăng bài.";
+            PanelSuccessMessage = $"Đã xác minh @{target.Name}. Kiểm tra quyền đăng riêng.";
+            await accountManager.CheckPublishingAsync(target.Id, ct);
             feedback.ShowToast("Kết nối Threads thành công", $"Đã xác minh @{target.Name} và lưu token DPAPI.", "Success");
         });
     }
@@ -438,6 +441,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         var threadsOverview = accounts.First(a => a.Platform == PlatformType.Threads);
         var (appId, redirectUri) = await accountManager.GetThreadsAppConfigAsync(ct);
         ThreadsStatus = threadsOverview.Status;
+        OnPropertyChanged(nameof(ThreadsPermission));
         ThreadsAppId = appId;
         ThreadsRedirectUri = redirectUri;
         ThreadsAccountSummary = threadsOverview.SelectedTarget;
@@ -536,17 +540,19 @@ public sealed class AccountsViewModel : PageViewModelBase
     private async Task BeginThreadsOAuthAsync()
     {
         ClearPanelMessages();
+        activeThreadsSession = null;
+        ThreadsAuthorizationUrl = "";
         try
         {
             activeThreadsSession = await accountManager.BeginThreadsOAuthAsync(ThreadsAppId, ThreadsRedirectUri);
             ThreadsAuthorizationUrl = activeThreadsSession.AuthorizationUrl;
-            PanelSuccessMessage = "Đã tạo URL OAuth Threads kèm state và PKCE S256 (hiệu lực 10 phút). Mở trình duyệt để đăng nhập thủ công rồi dán URL callback và App Secret vào ô ẩn bên dưới.";
+            PanelSuccessMessage = "Đã tạo URL OAuth Threads kèm state một lần (hiệu lực 10 phút). Mở trình duyệt để đăng nhập thủ công rồi dán URL callback và App Secret vào ô ẩn bên dưới.";
         }
         catch (Exception ex)
         {
             PanelErrorMessage = ex is MetaException
                 ? "Threads App ID (chỉ số) hoặc Redirect URI (HTTPS không chứa query/fragment) không hợp lệ."
-                : ex.Message;
+                : "Không tạo được phiên OAuth. Kiểm tra cấu hình và thử lại.";
         }
     }
 
@@ -559,9 +565,16 @@ public sealed class AccountsViewModel : PageViewModelBase
         }
         catch
         {
-            PanelErrorMessage = "Không thể mở trình duyệt tự động. Vui lòng sao chép URL OAuth thủ công.";
+            PanelErrorMessage = "Kiểm tra trình duyệt mặc định rồi chọn Mở trình duyệt lần nữa.";
         }
     }
+
+    public Task RefreshThreadsAsync(string token) => RunCancellableAsync("Đang làm mới phiên Threads…", async ct =>
+    {
+        await accountManager.RefreshThreadsAsync(token, ct);
+        await RefreshAsync();
+        PanelSuccessMessage = "Đã làm mới phiên và xác minh danh tính. Hãy kiểm tra lại quyền đăng.";
+    });
 
     private async Task VerifyThreadsAsync()
     {
@@ -571,7 +584,10 @@ public sealed class AccountsViewModel : PageViewModelBase
             var overview = await accountManager.VerifyThreadsConnectionAsync(ct);
             await RefreshAsync();
             if (overview.Status == ConnectionStatus.Connected)
-                PanelSuccessMessage = $"Kết nối Threads hợp lệ: {overview.SelectedTarget}.";
+            {
+                var (_, quota) = await accountManager.CheckPublishingAsync(overview.ExternalAccountId!, ct);
+                PanelSuccessMessage = $"Đã xác minh {overview.SelectedTarget} · {quota.Label}";
+            }
             else
                 PanelErrorMessage = overview.LastErrorMessage ?? "Chưa xác minh được kết nối Threads.";
         });
@@ -585,6 +601,8 @@ public sealed class AccountsViewModel : PageViewModelBase
             "Ngắt kết nối",
             async () =>
             {
+                activeThreadsSession = null;
+                ThreadsAuthorizationUrl = "";
                 var result = await accountManager.DisconnectThreadsAsync();
                 await RefreshAsync();
                 PanelSuccessMessage = result.Message;
@@ -642,6 +660,8 @@ public sealed class AccountsViewModel : PageViewModelBase
 
     private async Task RunCancellableAsync(string message, Func<CancellationToken, Task> action)
     {
+        if (IsBusy) return;
+        ClearPanelMessages();
         activeOperationCts?.Dispose();
         activeOperationCts = new CancellationTokenSource();
         BusyMessage = message;
@@ -652,12 +672,17 @@ public sealed class AccountsViewModel : PageViewModelBase
         }
         catch (OperationCanceledException)
         {
+            if (IsThreadsSelected && !activeOperationCts.IsCancellationRequested)
+            {
+                PanelErrorMessage = "Hết thời gian chờ Threads. Hãy kiểm tra lại kết nối.";
+                return;
+            }
             PanelErrorMessage = "Thao tác đã được hủy an toàn theo yêu cầu người vận hành.";
             feedback.ShowToast("Đã hủy thao tác", "Yêu cầu mạng đã bị hủy bằng CancellationToken.", "Warning");
         }
         catch (Exception ex)
         {
-            PanelErrorMessage = ex.Message;
+            PanelErrorMessage = IsThreadsSelected ? AccountManagerService.ThreadsFailure(ex) : "Không hoàn tất thao tác. Kiểm tra lại cấu hình.";
         }
         finally
         {

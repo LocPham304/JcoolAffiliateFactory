@@ -10,16 +10,14 @@
 | T05 | Affiliate Converter & Product Catalog (`v0.5.0-t05`): `Migration 002`, `ProductService`, `AffiliateLinkService`, `LocalProductImageStorage`, `ManualAffiliateProvider` capability flags, hoàn thiện D03 Sản phẩm & D04 Kho Affiliate, đồng bộ chỉ số thật trên D01 (`d333973`) | Hoàn thành ([báo cáo T05](T05-REPORT.md)). |
 | T06 | AI Content Studio & Review Queue (`v0.6.0-t06`): `Migration 003`, mẫu prompt có phiên bản `content-studio/v1.0.0`, `AIContentService` tích hợp `IAIProvider`/Gemini thật, bộ nhớ đệm 30 phút đa khóa, kiểm định chống bịa đặt, duyệt SHA-256 & tự hủy duyệt khi chỉnh sửa, bảo vệ link `Blocked`, hoàn thiện D06 Nội dung & cập nhật D01 (`19dcce6`) | Hoàn thành ([báo cáo T06](T06-REPORT.md)). |
 | T07 | Product Hunter & Discovery Pipeline (`v0.7.0-t07`): `IProductDiscoveryProvider` (URL thủ công, Clipboard, CSV UTF-8 BOM + 3 điểm mở rộng API sàn chưa cấp quyền), `Migration 004`, phát hiện trùng lặp lô/ứng viên/D03, biên tập metadata, đưa hàng loạt nguyên tử vào D03, đồng bộ tức thời D06/D01, kiểm tra hiệu năng 1.000 dòng | Hoàn thành ([báo cáo T07](T07-REPORT.md)). |
-| T08 | Product Scoring & AI Product Evaluation · `v0.8.0-t08` · D03, D01, D06, migration 005 | **Hoàn thành ([báo cáo T08](T08-REPORT.md)). Dừng tại T08.** |
-| T09 trở đi | Giữ nguyên thứ tự lộ trình đã duyệt (Opportunity Engine `D07`, Campaign Scheduler `D05`, Live Social Publishing & Reconciliation, Revenue Sync `D08`) | Chưa lập kế hoạch triển khai chi tiết |
-
-## Đề xuất T09 · Chờ phê duyệt riêng
-
-Opportunity Engine tại D07. Bắt đầu từ nhu cầu đã ẩn danh do người vận hành nhập, ghép với dữ kiện sản phẩm còn hiệu lực và giải thích điểm phù hợp. Chỉ soạn nháp để duyệt từng phản hồi, giữ khóa quyền affiliate và không tự gửi.
+| T08 | Product Scoring & AI Product Evaluation · `v0.8.0-t08` · D03, D01, D06, migration 005 | Hoàn thành ([báo cáo T08](T08-REPORT.md)). |
+| T09 | Threads Publisher · `v0.9.0-t09` · D02, D06, D01, migration 006 | [Triển khai và QA giả lập](T09-REPORT.md). Chờ nghiệm thu OAuth và một bài thật. **Dừng ở T09.** |
+| T10 | Facebook Publisher | Chờ phê duyệt riêng |
+| T11 | Opportunity & Reply Engine | Chưa bắt đầu |
+| T12 | Campaign Automation | Chưa bắt đầu |
 
 ## Blocker vận hành còn mở
 
 1. Thu hồi khóa Gemini cũ đã từng xuất hiện trước T00 tại Google AI Studio (nếu còn hoạt động).
 2. Xác nhận với `vyto.muasam.pro` quyền quảng bá công khai, hoa hồng từ đơn bên thứ ba và khả năng API/tự động hóa.
-3. Tạo Meta Developer App, Redirect HTTPS, tài khoản Threads Tester và Facebook Page thử có `CREATE_CONTENT` để kiểm chứng OAuth thật trên D02.
-4. Xử lý chứng chỉ TLS ở môi trường mạng/shell nếu muốn `git push` tự động chạy từ phiên agent (`schannel: SEC_E_UNTRUSTED_ROOT`).
+3. Hoàn tất [Meta App, redirect HTTPS, Threads Tester, cấp quyền và kiểm tra một bài trung tính](THREADS-SETUP.md). Facebook Page thử để riêng cho T10.

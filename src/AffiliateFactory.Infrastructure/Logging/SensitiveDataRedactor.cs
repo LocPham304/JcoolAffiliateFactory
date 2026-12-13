@@ -28,13 +28,13 @@ public sealed partial class SensitiveDataRedactor : ISensitiveDataRedactor
     [GeneratedRegex(@"AIza[0-9A-Za-z_\-]{20,}", RegexOptions.CultureInvariant)]
     private static partial Regex GoogleApiKeyPattern();
 
-    [GeneratedRegex(@"\b(?:EA[A-Za-z0-9]{20,}|TH[A-Za-z0-9]{20,})\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:EA[A-Za-z0-9]{20,}|TH[A-Za-z0-9_.-]{20,})\b", RegexOptions.CultureInvariant)]
     private static partial Regex MetaTokenPattern();
 
     [GeneratedRegex(@"(Authorization\s*[:=]\s*Bearer\s+|Bearer\s+)([A-Za-z0-9\-._~+/]+=*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BearerHeaderPattern();
 
-    [GeneratedRegex(@"\b(x-goog-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|app[_-]?secret|password|passwd|secret)(\s*[:=]\s*[""']?)([^\s&""',;}{]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(x-goog-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|app[_-]?secret|password|passwd|secret|code|code_verifier|state)([""']?\s*[:=]\s*[""']?)([^\s&""',;}{]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KeyValueSecretPattern();
 
     [GeneratedRegex(@"\b(Cookie|Set-Cookie)(\s*[:=]\s*)([^\r\n]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu · SQLite + Dapper
 
-**Phiên bản schema:** `005_ProductScoring` · **Ngày cập nhật:** 13/12/2026
+**Phiên bản schema:** `006_ThreadsPublisher` · **Ngày cập nhật:** 13/12/2026
 
 ## 1. Quyết định kiến trúc đã phê duyệt
 
@@ -29,6 +29,7 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `003` | `ContentStudioDrafts` | Mở rộng bảng `ContentDrafts` phục vụ AI Content Studio & Review Queue (`AffiliateLinkId`, `ProviderName`, `ModelId`, `PromptVersion`, `ContentType`, `Style`, `Length`, `CallToAction`, `HashtagsJson`, `ReferencedFactsJson`, `ValidationWarningsJson`, `AppendedAffiliateUrl`, `AffiliateEligibilityStatus`, `VariantIndex`, `IsArchived`) cùng chỉ mục `IX_ContentDrafts_IsArchived` và `IX_ContentDrafts_AffiliateLinkId`. Nâng cấp không phá hủy dữ liệu T04/T05 hiện có. |
 | `004` | `ProductDiscovery` | Tạo 2 bảng `DiscoveryBatches` và `ProductCandidates` cùng 6 chỉ mục (`IX_DiscoveryBatches_CreatedUtc`, `IX_ProductCandidates_Key`, `IX_ProductCandidates_Status`, `IX_ProductCandidates_Marketplace`, `IX_ProductCandidates_SourceProvider`, `IX_ProductCandidates_OriginalUrl`) phục vụ Product Hunter, lưu vết nguồn gốc, phát hiện trùng lặp và đưa hàng loạt vào `Products` trong 1 transaction nguyên tử. Nâng cấp không phá hủy dữ liệu T04–T06 hiện có. |
 | `005` | `ProductScoring` | Thêm hồ sơ v1, lịch sử chấm và đánh giá cho cả kho lẫn Hunter trong một transaction. |
+| `006` | `ThreadsPublisher` | Mở rộng PublishingReceipts bằng 5 cột TEXT nullable và chỉ mục IX_ThreadsHistory(Channel, IsDryRun, AttemptedUtc DESC). Chạy cùng bản ghi phiên bản trong transaction. |
 
 ### Lưu điểm và truy nguyên
 
@@ -52,3 +53,10 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `AppSettings` | `Key` | — | Lưu cấu hình không nhạy cảm (provider mặc định `Gemini`, model ưu tiên `gemini-3.5-flash-lite`, trần `20`/`50000`, `ai.billing.enabled=false`, ngôn ngữ `vi-VN`, `Dark`, bộ đếm khởi động). |
 | `DiscoveryBatches` | `Id` | — | `IX_DiscoveryBatches_CreatedUtc`. Lưu thông tin từng lô nhập Product Hunter (nguồn `ManualUrl`/`Clipboard`/`CsvFile`, tham chiếu tệp, tổng dòng, hợp lệ, trùng, lỗi). |
 | `ProductCandidates` | `Id` | `FK BatchId -> DiscoveryBatches(Id) ON DELETE SET NULL`; `FK DuplicateProductId -> Products(Id) ON DELETE SET NULL`; `FK ImportedProductId -> Products(Id) ON DELETE SET NULL` | `IX_ProductCandidates_Key`, `IX_ProductCandidates_Status`, `IX_ProductCandidates_Marketplace`, `IX_ProductCandidates_SourceProvider`, `IX_ProductCandidates_OriginalUrl`. Lưu ứng viên sản phẩm chờ rà soát, metadata chưa rõ giữ `NULL`, cảnh báo kiểm định, liên kết affiliate tùy chọn (giữ `Blocked`), trạng thái vòng đời (`New`/`NeedsMetadata`/`ReadyForReview`/`Duplicate`/`Imported`/`Rejected`/`Archived`). |
+
+## Biên nhận Threads T09
+
+- `Id` là mã thao tác do máy tạo. `TargetId` là ID Threads đã xác minh, `Channel=Threads`, `ContentDraftId` để trống với bài thử, `IsDryRun=0`. `AttemptedUtc` ghi lúc tạo, `UpdatedUtc` ghi lần xử lý cuối. `RemotePostId` được ghi ngay khi nhận ID từ Meta.
+- Cột mới gồm `FinalHash` (SHA-256 trên UTF-8 của đúng bản cuối), `ContainerId`, `Permalink`, `PublishedUtc` (thời gian Meta hoặc thời điểm xác minh khi thiếu timestamp) và `SafeError` (thông báo cố định). Dữ liệu cũ có FinalHash NULL, không lẫn vào lịch sử T09. Không lưu lại toàn văn bản sửa tạm, mã OAuth, token hay phản hồi HTTP thô.
+- Ràng buộc UNIQUE trên `DeduplicationKey` giữ chỗ trước khi tạo container. `Publishing`, `OutcomeUnknown` và `Published` giữ khóa. `Failed`, `PermissionRequired` và `Blocked` chuyển khóa thành `failed:<Id>` khi biết chưa công bố, để có thể duyệt lại. ActivityLogs lưu kết quả và mã tương quan. Xem [quy trình đối soát](THREADS-SETUP.md).
+- Tách phiên DPAPI khỏi SQLite. Thêm thời điểm bắt đầu phiên dài tùy chọn vào SocialGrant. Các phiên cũ không có trường này tiếp tục dùng đến khi hết hạn.

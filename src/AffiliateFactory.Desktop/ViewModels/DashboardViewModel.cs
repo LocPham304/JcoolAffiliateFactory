@@ -11,6 +11,9 @@ namespace AffiliateFactory.Desktop.ViewModels;
 
 public sealed class DashboardViewModel : PageViewModelBase
 {
+    private readonly ThreadsPublishingService publisher;
+    private readonly AccountManagerService accounts;
+    public string ThreadsCaption { get; private set; } = "";
     private readonly AppBootstrapService bootstrapService;
     private readonly IAppRepository repository;
     private readonly ProductService productService;
@@ -45,6 +48,7 @@ public sealed class DashboardViewModel : PageViewModelBase
     private bool isWorkerRunning;
 
     public DashboardViewModel(
+        ThreadsPublishingService publisher,
         AppBootstrapService bootstrapService,
         IAppRepository repository,
         ProductService productService,
@@ -60,6 +64,9 @@ public sealed class DashboardViewModel : PageViewModelBase
         ILogger<DashboardViewModel> logger)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Dashboard))
     {
+        this.publisher = publisher;
+        accounts = accountManagerService;
+        publisher.Changed += () => _ = RefreshAsync();
         this.bootstrapService = bootstrapService;
         this.repository = repository;
         this.productService = productService;
@@ -153,6 +160,19 @@ public sealed class DashboardViewModel : PageViewModelBase
         var scores = await scoringService.LoadAsync(ct);
         ScoringCaption = $"{scores.Scored} đã chấm   ·   {scores.High} ưu tiên cao   ·   {scores.Missing} thiếu dữ liệu   ·   {scores.Stale} cần tính lại   ·   {scores.Blocked} bị chặn   ·   {scores.AiRuns - scores.Hits} kết quả AI + {scores.Hits} cache";
         OnPropertyChanged(nameof(ScoringCaption));
+        var history = await publisher.HistoryAsync(ct);
+        var account = (await accounts.GetAllAccountsAsync(ct)).Single(a => a.Platform == PlatformType.Threads);
+        var connected = account.Status == ConnectionStatus.Connected;
+        var ready = (await publisher.SourcesAsync(ct)).Where(x => x.Draft != null).Select(x => x.Review(x.Body))
+            .Count(p => p.Errors.Length == 0 && !history.Any(i => i.AccountId == account.ExternalAccountId &&
+                i.Digest == p.Hash && i.Status is PublishingStatus.Published or PublishingStatus.Publishing or PublishingStatus.OutcomeUnknown));
+        var failed = history.Count(x => x.Status is PublishingStatus.Failed or PublishingStatus.PermissionRequired or PublishingStatus.Blocked);
+        var pending = history.Count(x => x.Status is PublishingStatus.OutcomeUnknown or PublishingStatus.Publishing);
+        ThreadsCaption = $"Threads   ·   {(connected ? 1 : 0)} kết nối   ·   {ready} nháp đủ điều kiện nội dung   ·   " +
+            $"{history.Count(x => x.Status == PublishingStatus.Published)} đã đăng   ·   {failed} thất bại   ·   {pending} chờ xác minh";
+        if (history.MaxBy(x => x.LastAttemptUtc) is { } last)
+            ThreadsCaption += $"   ·   Gần nhất {last.LastAttemptUtc.LocalDateTime:dd/MM HH:mm}  {last.StatusLabel}";
+        OnPropertyChanged(nameof(ThreadsCaption));
         var contentMetrics = await contentService.GetSummaryMetricsAsync(ct);
         ContentDraftsCountText = contentMetrics.TotalActiveDrafts.ToString();
         ContentDraftsBreakdownText = $"{contentMetrics.AwaitingReviewCount} chờ duyệt · {contentMetrics.ApprovedDryOnlyCount} đã duyệt nội bộ";

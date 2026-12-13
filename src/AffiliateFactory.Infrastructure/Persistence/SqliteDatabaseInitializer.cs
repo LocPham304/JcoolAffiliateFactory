@@ -317,6 +317,15 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             );
             CREATE INDEX IX_ScoringLatest ON ScoringHistory(ProductId, CandidateId, Kind, Id DESC);
             CREATE INDEX IX_ScoringCandidate ON ScoringHistory(CandidateId, Kind, Id DESC);
+            """),
+        new("006", "ThreadsPublisher",
+            """
+            ALTER TABLE PublishingReceipts ADD COLUMN FinalHash TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN ContainerId TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN Permalink TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN PublishedUtc TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN SafeError TEXT;
+            CREATE INDEX IX_ThreadsHistory ON PublishingReceipts(Channel, IsDryRun, AttemptedUtc DESC);
             """)
     ];
 

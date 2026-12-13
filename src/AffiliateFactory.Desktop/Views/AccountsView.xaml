@@ -271,7 +271,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Threads · Official Threads API OAuth (PKCE + State)" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Threads · OAuth chính thức" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding ThreadsAccountSummary}" FontSize="12" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
                             <TextBlock Text="{Binding ThreadsLastVerifiedText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
                         </StackPanel>
@@ -285,7 +285,7 @@
                     <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="HƯỚNG DẪN THIẾT LẬP META APP (KHI CHƯA CÓ QUYỀN)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,4" />
-                            <TextBlock Text="1. Tạo Meta App (use case Access the Threads API), thêm quyền threads_basic &amp; threads_content_publish. 2. Cấu hình Redirect Callback URL (HTTPS) và chấp nhận lời mời Threads Tester. 3. T04 chỉ xác thực OAuth và kiểm tra danh tính, không đăng bài."
+                            <TextBlock Text="1. Tạo Meta App (use case Access the Threads API), thêm quyền threads_basic &amp; threads_content_publish. 2. Cấu hình Redirect Callback URL (HTTPS) và chấp nhận lời mời Threads Tester. 3. Hoàn tất OAuth rồi kiểm tra quyền đăng trước khi vào D06."
                                        Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
                         </StackPanel>
                     </Border>
@@ -318,7 +318,7 @@
                                 <ColumnDefinition Width="10" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding ThreadsAuthorizationUrl, Mode=OneWay}" IsReadOnly="True" FontSize="11.5" />
+                            <TextBlock Text="Phiên một lần · 10 phút" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             <Button Grid.Column="2" Content="Mở trình duyệt" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding OpenThreadsAuthUrlCommand}" />
                         </Grid>
                     </Border>
@@ -343,10 +343,17 @@
                                 VerticalAlignment="Bottom" Click="OnCompleteThreadsOAuthClick" />
                     </Grid>
 
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Kiểm tra kết nối" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyThreadsCommand}" Margin="0,0,8,0" />
-                        <Button Content="Ngắt kết nối" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectThreadsCommand}" />
-                    </StackPanel>
+                    <TextBlock Text="{Binding ThreadsPermission}" Foreground="#ADB5FF" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <WrapPanel>
+                        <Button Content="Kiểm tra quyền đăng" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyThreadsCommand}" Margin="0,0,8,4"/>
+                        <Button Content="Ngắt kết nối" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectThreadsCommand}" Margin="0,0,8,4"/>
+                        <Button Content="Quản lý thu hồi" Style="{StaticResource SecondaryButtonStyle}" Click="OnManageThreads" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                    <TextBlock Text="Phiên dài đã đủ 24 giờ · để trống nếu đã lưu. Phiên ngắn cần OAuth lại." Style="{StaticResource MutedCaptionStyle}" Margin="0,6"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Làm mới phiên dài" Style="{StaticResource SecondaryButtonStyle}" Click="OnRefreshThreads" Margin="8,0,0,0"/>
+                        <PasswordBox x:Name="ThreadsLongBox" ToolTip="Tùy chọn · token dài hạn nhận từ máy chủ của bạn"/>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 

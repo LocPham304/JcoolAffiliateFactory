@@ -21,10 +21,10 @@ public sealed class ThreadsLogin
     private readonly DateTimeOffset until = DateTimeOffset.UtcNow.AddMinutes(10);
     private bool consumed;
 
-    public ThreadsLogin(string appId, Uri callback, bool usePkce = true)
+    public ThreadsLogin(string appId, Uri callback, bool usePkce = false)
     {
         if (!Regex.IsMatch(appId, @"\A[0-9]+\z") || !callback.IsAbsoluteUri || callback.Scheme != "https" ||
-            callback.UserInfo != "" || callback.Query != "" || callback.Fragment != "")
+            callback.IsLoopback || callback.UserInfo != "" || callback.Query != "" || callback.Fragment != "")
         {
             throw new MetaException(MetaIssue.BadCallback);
         }
@@ -40,8 +40,8 @@ public sealed class ThreadsLogin
         clientId,
         redirect,
         state,
-        codeVerifier,
-        codeChallenge,
+        usePkce ? codeVerifier : "",
+        usePkce ? codeChallenge : "",
         AuthorizationUrl,
         until);
 
@@ -155,6 +155,8 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
         if (token != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request, ct);
         var status = (int)response.StatusCode;
+        if (channel == SocialChannel.Threads && (status >= 500 || status == 408))
+            throw new MetaException(MetaIssue.Ambiguous);
         if (status == 429) throw new MetaException(MetaIssue.RateLimited);
         if (status == 401) throw new MetaException(MetaIssue.Expired);
         if (status == 403) throw new MetaException(MetaIssue.Denied);
@@ -173,8 +175,9 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
                 : 0;
             throw new MetaException(code switch
             {
-                190 => MetaIssue.Expired,
-                10 or 200 => MetaIssue.Denied,
+                102 or 190 => MetaIssue.Expired,
+                10 or (>= 200 and <= 299) => MetaIssue.Denied,
+                100 or 506 => MetaIssue.InvalidContent,
                 4 or 17 or 32 or 613 => MetaIssue.RateLimited,
                 _ => MetaIssue.ApiFailure
             });
@@ -191,7 +194,8 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
     }
 
     protected static SocialTarget ReadProfile(JsonElement data, string nameField) =>
-        new(ReadId(data), data.GetProperty(nameField).GetString() ?? throw new InvalidDataException());
+        new(ReadId(data), data.GetProperty(nameField).GetString() is { } name && !string.IsNullOrWhiteSpace(name)
+            ? name : throw new InvalidDataException());
 
     protected async Task<SocialTarget> AcceptAsync(SocialGrant grant, string? expectedId, CancellationToken ct)
     {
@@ -208,16 +212,16 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
     public void Dispose() => client.Dispose();
 }
 
-public sealed class ThreadsClient(ICredentialStore credentials, HttpMessageHandler? handler = null, TimeProvider? clock = null)
-    : MetaClient(SocialChannel.Threads, credentials, handler), IThreadsAccountAdapter
+public sealed partial class ThreadsClient(ICredentialStore credentials, HttpMessageHandler? handler = null, TimeProvider? clock = null)
+    : MetaClient(SocialChannel.Threads, credentials, handler), IThreadsAccountAdapter, IThreadsGateway
 {
-    private readonly HashSet<string> consumedStates = new(StringComparer.Ordinal);
+    private ThreadsAuthorizationSession? pending;
 
     protected override async Task<SocialTarget> IdentifyAsync(string token, CancellationToken ct) =>
         ReadProfile(await CallAsync("v1.0/me?fields=id,username", token, null, ct), "username");
 
-    public ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = true) =>
-        new ThreadsLogin(appId, redirectUri, usePkce).ToSession();
+    public ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = false) =>
+        pending = new ThreadsLogin(appId, redirectUri, usePkce).ToSession();
 
     public async Task<SocialTarget> CompleteAuthorizationAsync(
         ThreadsAuthorizationSession session,
@@ -226,34 +230,23 @@ public sealed class ThreadsClient(ICredentialStore credentials, HttpMessageHandl
         CancellationToken ct)
     {
         var now = (clock ?? TimeProvider.System).GetUtcNow();
-        if (!consumedStates.Add(session.State))
+        if (!ReferenceEquals(Interlocked.CompareExchange(ref pending, null, session), session))
             throw new MetaException(MetaIssue.BadCallback);
 
-        var form = ThreadsLogin.ExchangeFromSession(session, callbackUrl, appSecret, now);
+        using var form = ThreadsLogin.ExchangeFromSession(session, callbackUrl, appSecret, now);
         var result = await CallAsync("oauth/access_token", null, form, ct);
         var seconds = result.TryGetProperty("expires_in", out var expires) ? expires.GetInt32() : 3600;
         return await AcceptAsync(new SocialGrant
         {
             Token = result.GetProperty("access_token").GetString() ?? throw new InvalidDataException(),
-            ExpiresUtc = now.AddSeconds(Math.Clamp(seconds, 60, 3600) - 30)
-        }, result.GetProperty("user_id").ToString(), ct);
-    }
-
-    public async Task<SocialTarget> ConnectAsync(ThreadsLogin login, string callback, string appSecret, CancellationToken ct)
-    {
-        var started = (clock ?? TimeProvider.System).GetUtcNow();
-        var result = await CallAsync("oauth/access_token", null, login.ExchangeForm(callback, appSecret), ct);
-        var seconds = result.TryGetProperty("expires_in", out var expires) ? expires.GetInt32() : 3600;
-        return await AcceptAsync(new SocialGrant
-        {
-            Token = result.GetProperty("access_token").GetString() ?? throw new InvalidDataException(),
-            ExpiresUtc = started.AddSeconds(Math.Clamp(seconds, 60, 3600) - 30)
+            ExpiresUtc = now.AddSeconds(Math.Min(seconds, 3600) - 30)
         }, result.GetProperty("user_id").ToString(), ct);
     }
 
     public Task<RevocationResult> DisconnectAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        Interlocked.Exchange(ref pending, null);
         CredentialStore.WriteGrant(SocialChannel.Threads, null);
         return Task.FromResult(new RevocationResult(
             LocalCleared: true,
@@ -261,26 +254,9 @@ public sealed class ThreadsClient(ICredentialStore credentials, HttpMessageHandl
             Message: "Đã xóa token Threads khỏi kho DPAPI cục bộ. Thu hồi quyền từ xa tại cài đặt ứng dụng Threads nếu cần."));
     }
 
-    public override async Task<string> PublishAsync(SocialTarget target, SocialPost post, CancellationToken ct)
-    {
-        if ((await AccountAsync(ct)).Id != target.Id) throw new MetaException(MetaIssue.Denied);
-        var quota = await CallAsync("v1.0/me/threads_publishing_limit?fields=quota_usage,config", Token, null, ct);
-        var row = quota.GetProperty("data")[0];
-        if (row.GetProperty("quota_usage").GetInt32() >= row.GetProperty("config").GetProperty("quota_total").GetInt32())
-            throw new MetaException(MetaIssue.RateLimited);
-
-        var args = new Dictionary<string, string> { ["media_type"] = "TEXT", ["text"] = post.Text };
-        if (post.Link != null) args["link_attachment"] = post.Link.AbsoluteUri;
-        var container = ReadId(await CallAsync("v1.0/me/threads", Token, new FormUrlEncodedContent(args), ct));
-
-        await Task.Delay(TimeSpan.FromSeconds(30), clock ?? TimeProvider.System, ct);
-        var status = await CallAsync($"v1.0/{container}?fields=status", Token, null, ct);
-        if (status.GetProperty("status").GetString() != "FINISHED")
-            throw new MetaException(MetaIssue.NotReady);
-
-        var publish = new FormUrlEncodedContent(new Dictionary<string, string> { ["creation_id"] = container });
-        return ReadId(await CallAsync("v1.0/me/threads_publish", Token, publish, ct));
-    }
+    // Legacy ISocialPublisher cannot carry a T09 approval or a durable container checkpoint.
+    public override Task<string> PublishAsync(SocialTarget target, SocialPost post, CancellationToken ct) =>
+        throw new InvalidOperationException("Dùng quy trình duyệt và đăng trong D06.");
 }
 
 public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHandler? handler = null)
