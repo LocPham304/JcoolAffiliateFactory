@@ -34,9 +34,10 @@ Ngày cập nhật 13/12/2026. Xem [báo cáo T09.1](T09.1-REPORT.md), [báo cá
 |---|---|---|
 | Callback HTTPS D02 | VERIFIED · kiểm thử TLS cục bộ | Bind IPv4 loopback, kiểm tra chứng chỉ, phương thức, Host, đường dẫn, state, từ chối, hủy, hết hạn, chống đồng thời và giải phóng cổng. Xem [kết quả trên máy](T09.1-REPORT.md). |
 | OAuth code, state 256-bit dùng một lần, kiểm tra ID và quyền độc lập, làm mới phiên dài, xóa cục bộ | VERIFIED · giả lập | HTTP giả lập + DPAPI thật và SQLite riêng, xem [T09](T09-REPORT.md). PKCE tắt theo luồng công bố hiện tại. |
-| Tạo container, xác nhận, công bố, đọc lại ID, chống trùng, đối soát | VERIFIED · giả lập | D06 WPF, ThreadsPublishingTests. Không có bằng chứng công bố thật. |
-| OAuth thật, quyền đăng, làm mới phiên dài | REQUIRES PERMISSION | [Thiết lập D02](THREADS-SETUP.md) với App đã tạo, HTTPS, tester, `threads_basic`, `threads_content_publish`. Phiên dài tùy chọn cần máy chủ của chủ ứng dụng. |
-| Đăng bài thật lên Threads | BLOCKED | Chờ xác thực, xác nhận riêng một bài trung tính, kiểm tra bài trên Threads và mở lại D06. |
+| Chống trùng, lỗi gửi, đối soát khi chưa rõ kết quả | VERIFIED · giả lập | ThreadsPublishingTests trong [T09](T09-REPORT.md). Không cố gây lỗi hoặc thử đăng lặp trên tài khoản thật. |
+| OAuth qua callback HTTPS, xác minh tài khoản, lưu phiên và quyền đăng | VERIFIED · thật | [T09.1](T09.1-REPORT.md) ngày 13/12/2026. Cổng 8000 được giải phóng. DPAPI CurrentUser giữ phiên còn hạn qua lần khởi động lại. D02 kiểm tra được `threads_content_publish` trước và sau khi đăng. |
+| D06 đăng thủ công một bài văn bản trung tính | VERIFIED · thật | [Biên nhận D06](../design_UI/screenshots/t091-live-history.png) và [D01](../design_UI/screenshots/t091-live-dashboard.png) khớp đúng một bài. GET theo ID trả HTTP 200, khớp permalink, nội dung, loại bài, tác giả và giờ đăng. Hạn mức 0/250 → 1/250. Không thử ảnh hoặc quảng bá affiliate. |
+| Làm mới phiên dài trên tài khoản thật | SUPPORTED BUT NOT TESTED | [Thiết lập D02](THREADS-SETUP.md). Phiên dài tùy chọn cần máy chủ của chủ ứng dụng. |
 | Thu hồi quyền từ xa | MANUAL ONLY | Gỡ tại cài đặt Threads. D02 xóa phiên máy này. |
 | Tìm kiếm từ khóa (`threads_keyword_search`), đọc/trả lời (`threads_read_replies`, `threads_manage_replies`) | REQUIRES PERMISSION | Tìm công khai cần App Review / Advanced Access; mọi trả lời bắt buộc duyệt từng câu. |
 | Insights (`threads_manage_insights`) | SUPPORTED BUT NOT TESTED | Tài liệu chính thức hỗ trợ; chưa triển khai adapter. |
