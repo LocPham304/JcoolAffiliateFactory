@@ -41,6 +41,7 @@ public partial class App : System.Windows.Application
                 // Register all 10 screen ViewModels lazily via factory resolution
                 services.AddTransient<DashboardViewModel>();
                 services.AddTransient<AccountsViewModel>();
+                services.AddSingleton<ScoringViewModel>();
                 services.AddTransient<ProductsViewModel>();
                 services.AddTransient<AffiliateLinksViewModel>();
                 services.AddTransient<CampaignsViewModel>();

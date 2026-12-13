@@ -25,6 +25,7 @@ public interface IShellFeedbackService
 
 public abstract class PageViewModelBase(NavigationDescriptor descriptor) : ObservableObject
 {
+    private readonly SemaphoreSlim refreshGate = new(1, 1);
     private bool isLoading;
     private string? errorMessage;
     private bool hasLoaded;
@@ -61,6 +62,7 @@ public abstract class PageViewModelBase(NavigationDescriptor descriptor) : Obser
 
     public async Task RefreshAsync(CancellationToken ct = default)
     {
+        await refreshGate.WaitAsync(ct);
         IsLoading = true;
         ErrorMessage = null;
         try
@@ -74,6 +76,7 @@ public abstract class PageViewModelBase(NavigationDescriptor descriptor) : Obser
         finally
         {
             IsLoading = false;
+            refreshGate.Release();
         }
     }
 

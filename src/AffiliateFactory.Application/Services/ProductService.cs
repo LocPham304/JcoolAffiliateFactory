@@ -133,8 +133,8 @@ public sealed class ProductService(
             Specifications = CleanOptional(request.Specifications),
             Notes = CleanOptional(request.Notes),
             MetadataSource = string.IsNullOrWhiteSpace(request.MetadataSource) ? existing.MetadataSource : request.MetadataSource.Trim(),
-            MetadataStatus = request.MarkVerified ? MetadataStatus.ManualVerified : existing.MetadataStatus,
-            LastVerifiedUtc = request.MarkVerified ? now : existing.LastVerifiedUtc,
+            MetadataStatus = request.MarkVerified ? MetadataStatus.ManualVerified : MetadataStatus.Unverified,
+            LastVerifiedUtc = request.MarkVerified ? now : null,
             UpdatedUtc = now
         };
 

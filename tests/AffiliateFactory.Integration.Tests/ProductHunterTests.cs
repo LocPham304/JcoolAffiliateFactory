@@ -292,7 +292,8 @@ public sealed class ProductHunterTests : IDisposable
 
         await fullInit.InitializeAsync();
         var applied = await fullInit.GetAppliedMigrationsAsync();
-        Assert.Equal(4, applied.Count);
+        Assert.Equal(5, applied.Count);
+        Assert.Contains("005_ProductScoring", applied);
         Assert.Contains("004_ProductDiscovery", applied);
 
         var repo = new SqliteAppRepository(factory, new SensitiveDataRedactor());

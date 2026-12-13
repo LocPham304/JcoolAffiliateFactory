@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu · SQLite + Dapper
 
-**Phiên bản schema:** `004_ProductDiscovery` · **Ngày cập nhật:** 12/12/2026
+**Phiên bản schema:** `005_ProductScoring` · **Ngày cập nhật:** 13/12/2026
 
 ## 1. Quyết định kiến trúc đã phê duyệt
 
@@ -28,6 +28,13 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `002` | `ProductCatalogAndAffiliateLinks` | Bổ sung cột danh mục sản phẩm (mô tả, giá hiện tại/giá gốc, cửa hàng, thông số, ảnh cục bộ JSON, nguồn metadata, `LastVerifiedUtc`, `IsArchived`), cột quản lý link affiliate (`ConversionMethod`, `VerificationStatus`, `LastVerifiedUtc`, `Notes`, `IsArchived`) và chỉ mục lọc (`IX_Products_Category`, `IX_Products_IsArchived`, `IX_AffiliateLinks_EligibilityStatus`, `IX_AffiliateLinks_IsArchived`). Nâng cấp không phá hủy dữ liệu T04 hiện có. |
 | `003` | `ContentStudioDrafts` | Mở rộng bảng `ContentDrafts` phục vụ AI Content Studio & Review Queue (`AffiliateLinkId`, `ProviderName`, `ModelId`, `PromptVersion`, `ContentType`, `Style`, `Length`, `CallToAction`, `HashtagsJson`, `ReferencedFactsJson`, `ValidationWarningsJson`, `AppendedAffiliateUrl`, `AffiliateEligibilityStatus`, `VariantIndex`, `IsArchived`) cùng chỉ mục `IX_ContentDrafts_IsArchived` và `IX_ContentDrafts_AffiliateLinkId`. Nâng cấp không phá hủy dữ liệu T04/T05 hiện có. |
 | `004` | `ProductDiscovery` | Tạo 2 bảng `DiscoveryBatches` và `ProductCandidates` cùng 6 chỉ mục (`IX_DiscoveryBatches_CreatedUtc`, `IX_ProductCandidates_Key`, `IX_ProductCandidates_Status`, `IX_ProductCandidates_Marketplace`, `IX_ProductCandidates_SourceProvider`, `IX_ProductCandidates_OriginalUrl`) phục vụ Product Hunter, lưu vết nguồn gốc, phát hiện trùng lặp và đưa hàng loạt vào `Products` trong 1 transaction nguyên tử. Nâng cấp không phá hủy dữ liệu T04–T06 hiện có. |
+| `005` | `ProductScoring` | Thêm hồ sơ v1, lịch sử chấm và đánh giá cho cả kho lẫn Hunter trong một transaction. |
+
+### Lưu điểm và truy nguyên
+
+- `ScoringProfiles` lưu Version, Settings JSON và CreatedUtc. Mỗi lần lưu dùng phiên bản nối tiếp, không cập nhật hồ sơ cũ.
+- `ScoringHistory` có Id tăng dần, Kind (Demand, Score, AI), ProfileVersion, Fingerprint, CreatedUtc, CacheHit và Payload JSON. Kiểm tra XOR giữa hai khóa ngoại ProductId và CandidateId, xóa phụ thuộc theo đối tượng. Nhu cầu lưu giá trị tùy chọn, nguồn, thời điểm và cờ xác minh. Điểm lưu cả sáu tiêu chí, nguồn, điểm nullable, cảnh báo, độ phủ và khoảng. AI lưu model, phiên bản prompt và kết quả kiểm định. Không lưu khóa hay nội dung HTTP.
+- Chỉ mục IX_ScoringLatest và IX_ScoringCandidate phục vụ truy vấn bản mới nhất và xem lịch sử. Chuyển ứng viên dùng ImportedProductId của 004 để truy ngược. Điểm trước chuyển được đánh dấu cũ, bằng chứng nhu cầu được kế thừa cho tới khi có bản riêng. Không sao chép danh mục. Chấm lô dùng một transaction và bỏ qua các mục còn hiệu lực.
 
 ## 3. Lược đồ 10 bảng cốt lõi (`001_InitialSchema`)
 

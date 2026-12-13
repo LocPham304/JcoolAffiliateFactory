@@ -162,90 +162,12 @@ public sealed class AIContentService(
             request);
 
         var now = clock.GetUtcNow();
-        var state = aiStateStore.ReadState();
-        var today = state.Today(now);
-
-        JsonElement rawJson;
-        bool fromCache;
-
-        if (state.CacheEntries.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > now)
-        {
-            rawJson = cached.Result;
-            fromCache = true;
-            today.Hits++;
-            aiStateStore.SaveState(state);
-        }
-        else
-        {
-            // Enforce local daily quota strictly before invoking provider
-            if (today.Exhausted)
-                throw new AiError("Đã hết hạn mức ngày. AI tạm dừng tới nửa đêm giờ Pacific.");
-            if (state.RetryAtUtc is { } retryAt && retryAt > now)
-                throw new AiError($"AI đang tạm dừng do giới hạn tạm thời. Thử lại sau {retryAt:u}.");
-            if (today.Generations >= limits.DailyCalls)
-                throw new AiError($"Đã đạt trần {limits.DailyCalls} lượt sinh nội dung/ngày. Không tự động nâng hạn mức.");
-            if (today.Total + today.Reserved >= limits.DailyTokens)
-                throw new AiError($"Đã chạm ngân sách {limits.DailyTokens:N0} token/ngày. Không tự động nâng hạn mức.");
-
-            try
-            {
-                rawJson = await aiProvider.GenerateJsonAsync(gemini.SelectedModel, built.Task, limits, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (AiError)
-            {
-                await SyncUsageToSqliteAsync(gemini.SelectedModel, ct);
-                throw;
-            }
-            catch (JsonException)
-            {
-                await SyncUsageToSqliteAsync(gemini.SelectedModel, ct);
-                throw new AiError("Phản hồi JSON từ AI không đúng định dạng cấu trúc. Không lưu cache và không tạo bản nháp lỗi.");
-            }
-            catch (Exception)
-            {
-                await SyncUsageToSqliteAsync(gemini.SelectedModel, ct);
-                throw new AiError("Không thể hoàn tất yêu cầu sinh nội dung từ nhà cung cấp AI. Vui lòng kiểm tra kết nối hoặc thử lại.");
-            }
-
-            // Validate before caching so malformed/unsafe responses are never cached
-            _ = ParseAndValidateVariants(
-                rawJson,
-                product,
-                selectedLink,
-                eligibilityStatus,
-                exactAffiliateUrl,
-                request,
-                built,
-                gemini.SelectedModel,
-                now);
-
-            state = aiStateStore.ReadState();
-            today = state.Today(clock.GetUtcNow());
-            state.CacheEntries[cacheKey] = new AiCacheEntry(cacheKey, rawJson.Clone(), now.AddMinutes(CacheDurationMinutes));
-            state.Cache = state.CacheEntries[cacheKey];
-            aiStateStore.SaveState(state);
-            fromCache = false;
-        }
-
-        var drafts = ParseAndValidateVariants(
-            rawJson,
-            product,
-            selectedLink,
-            eligibilityStatus,
-            exactAffiliateUrl,
-            request,
-            built,
-            gemini.SelectedModel,
-            now);
+        var (drafts, fromCache) = await GenerateValidatedAsync(gemini.SelectedModel, built.Task, limits, cacheKey,
+            json => ParseAndValidateVariants(json, product, selectedLink, eligibilityStatus, exactAffiliateUrl,
+                request, built, gemini.SelectedModel, now), ct);
 
         foreach (var draft in drafts)
             await repository.UpsertContentDraftAsync(draft, ct);
-
-        await SyncUsageToSqliteAsync(gemini.SelectedModel, ct);
 
         await LogAsync(
             fromCache ? "CONTENT_CACHE_HIT" : "CONTENT_GENERATED",
@@ -691,6 +613,56 @@ public sealed class AIContentService(
             operatorInstructions = request.OperatorInstructions?.Trim() ?? ""
         };
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(payload)));
+    }
+
+    // One singleton gate for T06 and T08. The provider reserves tokens in the same DPAPI ledger.
+    private readonly SemaphoreSlim generationGate = new(1, 1);
+
+    internal async Task<(T Result, bool Cached)> GenerateValidatedAsync<T>(string model, JsonTask task,
+        AiLimits limits, string cacheKey, Func<JsonElement, T> validate, CancellationToken ct)
+    {
+        await generationGate.WaitAsync(ct);
+        try
+        {
+            var now = clock.GetUtcNow();
+            var state = aiStateStore.ReadState();
+            var today = state.Today(now);
+            if (state.CacheEntries.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > now)
+            {
+                var value = validate(cached.Result);
+                today.Hits++;
+                aiStateStore.SaveState(state);
+                return (value, true);
+            }
+            if (today.Exhausted)
+                throw new AiError("Đã hết hạn mức ngày. AI tạm dừng tới nửa đêm giờ Pacific.");
+            if (state.RetryAtUtc is { } retryAt && retryAt > now)
+                throw new AiError($"AI đang tạm dừng do giới hạn tạm thời. Thử lại sau {retryAt:u}.");
+            if (today.Generations >= limits.DailyCalls)
+                throw new AiError($"Đã đạt trần {limits.DailyCalls} lượt sinh nội dung/ngày. Không tự động nâng hạn mức.");
+            if (today.Total + today.Reserved >= limits.DailyTokens)
+                throw new AiError($"Đã chạm ngân sách {limits.DailyTokens:N0} token/ngày. Không tự động nâng hạn mức.");
+
+            JsonElement json;
+            try { json = await aiProvider.GenerateJsonAsync(model, task, limits, ct); }
+            catch (OperationCanceledException) { throw; }
+            catch (AiError) { throw; }
+            catch (JsonException) { throw new AiError("Phản hồi JSON từ AI không đúng định dạng cấu trúc."); }
+            catch (Exception) { throw new AiError("Không thể hoàn tất yêu cầu từ nhà cung cấp AI."); }
+
+            ct.ThrowIfCancellationRequested();
+            var result = validate(json);
+            state = aiStateStore.ReadState();
+            state.Cache = state.CacheEntries[cacheKey] = new AiCacheEntry(cacheKey, json.Clone(),
+                clock.GetUtcNow().AddMinutes(CacheDurationMinutes));
+            aiStateStore.SaveState(state);
+            return (result, false);
+        }
+        finally
+        {
+            try { await SyncUsageToSqliteAsync(model, CancellationToken.None); }
+            finally { generationGate.Release(); }
+        }
     }
 
     private async Task SyncUsageToSqliteAsync(string modelId, CancellationToken ct)

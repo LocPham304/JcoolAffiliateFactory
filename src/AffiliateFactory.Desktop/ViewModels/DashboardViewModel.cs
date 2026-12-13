@@ -16,6 +16,8 @@ public sealed class DashboardViewModel : PageViewModelBase
     private readonly ProductService productService;
     private readonly AffiliateLinkService affiliateLinkService;
     private readonly ProductHunterService hunterService;
+    private readonly ProductScoringService scoringService;
+    public string ScoringCaption { get; private set; } = "";
     private readonly AIContentService contentService;
     private readonly IntegrationStatusService integrationStatusService;
     private readonly IWorkerCoordinator workerCoordinator;
@@ -48,6 +50,8 @@ public sealed class DashboardViewModel : PageViewModelBase
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
         ProductHunterService hunterService,
+        ProductScoringService scoringService,
+        ScoringViewModel scoring,
         AIContentService contentService,
         IntegrationStatusService integrationStatusService,
         AccountManagerService accountManagerService,
@@ -61,6 +65,8 @@ public sealed class DashboardViewModel : PageViewModelBase
         this.productService = productService;
         this.affiliateLinkService = affiliateLinkService;
         this.hunterService = hunterService;
+        this.scoringService = scoringService;
+        scoring.Changed += (_, _) => _ = RefreshAsync();
         this.contentService = contentService;
         this.integrationStatusService = integrationStatusService;
         this.workerCoordinator = workerCoordinator;
@@ -144,6 +150,9 @@ public sealed class DashboardViewModel : PageViewModelBase
         var hunterMetrics = await hunterService.GetSummaryMetricsAsync(ct);
         HunterSummaryCaption = $"Hunter: {hunterMetrics.TotalActiveCandidates} ứng viên · {hunterMetrics.AwaitingReviewCount} chờ duyệt · {hunterMetrics.DuplicateCount} trùng · {hunterMetrics.ImportedCount} đã nhập";
 
+        var scores = await scoringService.LoadAsync(ct);
+        ScoringCaption = $"{scores.Scored} đã chấm   ·   {scores.High} ưu tiên cao   ·   {scores.Missing} thiếu dữ liệu   ·   {scores.Stale} cần tính lại   ·   {scores.Blocked} bị chặn   ·   {scores.AiRuns - scores.Hits} kết quả AI + {scores.Hits} cache";
+        OnPropertyChanged(nameof(ScoringCaption));
         var contentMetrics = await contentService.GetSummaryMetricsAsync(ct);
         ContentDraftsCountText = contentMetrics.TotalActiveDrafts.ToString();
         ContentDraftsBreakdownText = $"{contentMetrics.AwaitingReviewCount} chờ duyệt · {contentMetrics.ApprovedDryOnlyCount} đã duyệt nội bộ";

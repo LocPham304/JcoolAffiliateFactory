@@ -217,6 +217,7 @@ public sealed class AccountManagerService(
         var aiState = aiStateStore.ReadState();
         aiState.Model = null;
         aiState.Cache = null;
+        aiState.CacheEntries.Clear();
         aiState.RetryAtUtc = null;
         aiStateStore.SaveState(aiState);
 
@@ -256,6 +257,7 @@ public sealed class AccountManagerService(
         var aiState = aiStateStore.ReadState();
         aiState.Model = null;
         aiState.Cache = null;
+        aiState.CacheEntries.Clear();
         aiState.RetryAtUtc = null;
         aiStateStore.SaveState(aiState);
 

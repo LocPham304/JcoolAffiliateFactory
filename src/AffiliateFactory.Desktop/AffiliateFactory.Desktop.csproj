@@ -7,8 +7,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>JcoolAffiliateFactory</AssemblyName>
     <RootNamespace>AffiliateFactory.Desktop</RootNamespace>
-    <Version>0.7.0</Version>
-    <InformationalVersion>0.7.0-t07</InformationalVersion>
+    <Version>0.8.0</Version>
+    <InformationalVersion>0.8.0-t08</InformationalVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

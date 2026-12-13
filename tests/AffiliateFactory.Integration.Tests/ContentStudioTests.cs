@@ -335,7 +335,8 @@ public sealed class ContentStudioTests : IDisposable
         var initializer = new SqliteDatabaseInitializer(factory, TimeProvider.System);
         await initializer.InitializeAsync();
         var migrations = await initializer.GetAppliedMigrationsAsync();
-        Assert.Equal(4, migrations.Count);
+        Assert.Equal(5, migrations.Count);
+        Assert.Contains("005_ProductScoring", migrations);
         Assert.Contains("003_ContentStudioDrafts", migrations);
         Assert.Contains("004_ProductDiscovery", migrations);
 

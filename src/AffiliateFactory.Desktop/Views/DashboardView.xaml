@@ -79,6 +79,12 @@
                 </Border>
             </UniformGrid>
 
+            <Border Style="{StaticResource CardBorderStyle}" Padding="12,9" Margin="0,0,0,12">
+                <DockPanel>
+                    <TextBlock Text="ĐÁNH GIÁ D03" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,18,0" />
+                    <TextBlock Text="{Binding ScoringCaption}" TextWrapping="Wrap" FontSize="12" />
+                </DockPanel>
+            </Border>
             <!-- Campaign Control & Worker Status Row -->
             <Grid Margin="0,0,0,14">
                 <Grid.ColumnDefinitions>

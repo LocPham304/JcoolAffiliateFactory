@@ -299,6 +299,24 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             CREATE INDEX IF NOT EXISTS IX_ProductCandidates_Marketplace ON ProductCandidates(Marketplace);
             CREATE INDEX IF NOT EXISTS IX_ProductCandidates_SourceProvider ON ProductCandidates(SourceProvider);
             CREATE INDEX IF NOT EXISTS IX_ProductCandidates_OriginalUrl ON ProductCandidates(OriginalUrl);
+            """),
+        new("005", "ProductScoring",
+            """
+            CREATE TABLE ScoringProfiles (
+                Version INTEGER PRIMARY KEY, Settings TEXT NOT NULL, CreatedUtc TEXT NOT NULL
+            );
+            INSERT INTO ScoringProfiles VALUES (1, @DefaultProfile, @CreatedUtc);
+            CREATE TABLE ScoringHistory (
+                Id INTEGER PRIMARY KEY,
+                ProductId TEXT REFERENCES Products(Id) ON DELETE CASCADE,
+                CandidateId TEXT REFERENCES ProductCandidates(Id) ON DELETE CASCADE,
+                Kind TEXT NOT NULL CHECK (Kind IN ('Demand','Score','AI')),
+                ProfileVersion INTEGER REFERENCES ScoringProfiles(Version),
+                Fingerprint TEXT, CreatedUtc TEXT NOT NULL, CacheHit INTEGER, Payload TEXT NOT NULL,
+                CHECK ((ProductId IS NULL) <> (CandidateId IS NULL))
+            );
+            CREATE INDEX IX_ScoringLatest ON ScoringHistory(ProductId, CandidateId, Kind, Id DESC);
+            CREATE INDEX IX_ScoringCandidate ON ScoringHistory(CandidateId, Kind, Id DESC);
             """)
     ];
 
@@ -338,6 +356,11 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             {
                 await connection.ExecuteAsync(new CommandDefinition(
                     migration.UpSql,
+                    migration.Version == "005" ? new
+                    {
+                        DefaultProfile = System.Text.Json.JsonSerializer.Serialize(Core.Entities.ScoringProfile.Default),
+                        CreatedUtc = clock.GetUtcNow().ToString("O")
+                    } : null,
                     transaction: transaction,
                     cancellationToken: ct));
 

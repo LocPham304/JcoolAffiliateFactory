@@ -9,15 +9,13 @@
 | T04 | Account Manager & Secure Connections: `AccountManagerService` 9 trạng thái, cấu hình & kiểm chứng Gemini thật qua `PasswordBox` + DPAPI (9 model động, `gemini-3.5-flash-lite`), Muasam.pro `ManualOnly`, Threads OAuth PKCE+State, Facebook Page discovery + permission inspection + revocation, đồng bộ D01/D02/D10 (`b9b2b24`) | Hoàn thành ([báo cáo T04](T04-REPORT.md)). |
 | T05 | Affiliate Converter & Product Catalog (`v0.5.0-t05`): `Migration 002`, `ProductService`, `AffiliateLinkService`, `LocalProductImageStorage`, `ManualAffiliateProvider` capability flags, hoàn thiện D03 Sản phẩm & D04 Kho Affiliate, đồng bộ chỉ số thật trên D01 (`d333973`) | Hoàn thành ([báo cáo T05](T05-REPORT.md)). |
 | T06 | AI Content Studio & Review Queue (`v0.6.0-t06`): `Migration 003`, mẫu prompt có phiên bản `content-studio/v1.0.0`, `AIContentService` tích hợp `IAIProvider`/Gemini thật, bộ nhớ đệm 30 phút đa khóa, kiểm định chống bịa đặt, duyệt SHA-256 & tự hủy duyệt khi chỉnh sửa, bảo vệ link `Blocked`, hoàn thiện D06 Nội dung & cập nhật D01 (`19dcce6`) | Hoàn thành ([báo cáo T06](T06-REPORT.md)). |
-| T07 | Product Hunter & Discovery Pipeline (`v0.7.0-t07`): `IProductDiscoveryProvider` (URL thủ công, Clipboard, CSV UTF-8 BOM + 3 điểm mở rộng API sàn chưa cấp quyền), `Migration 004`, phát hiện trùng lặp lô/ứng viên/D03, biên tập metadata, đưa hàng loạt nguyên tử vào D03, đồng bộ tức thời D06/D01, kiểm tra hiệu năng 1.000 dòng | **Hoàn thành — Dừng tại T07 ([báo cáo T07](T07-REPORT.md)). Chờ phê duyệt T08.** |
-| T08 | Product Scoring (chấm điểm tiềm năng sản phẩm/ứng viên minh bạch dựa trên dữ liệu đã lưu trong kho & quy tắc cấu hình, tùy chọn đánh giá hỗ trợ AI có kiểm soát hạn mức) | **Chưa bắt đầu. Chờ phê duyệt riêng.** |
+| T07 | Product Hunter & Discovery Pipeline (`v0.7.0-t07`): `IProductDiscoveryProvider` (URL thủ công, Clipboard, CSV UTF-8 BOM + 3 điểm mở rộng API sàn chưa cấp quyền), `Migration 004`, phát hiện trùng lặp lô/ứng viên/D03, biên tập metadata, đưa hàng loạt nguyên tử vào D03, đồng bộ tức thời D06/D01, kiểm tra hiệu năng 1.000 dòng | Hoàn thành ([báo cáo T07](T07-REPORT.md)). |
+| T08 | Product Scoring & AI Product Evaluation · `v0.8.0-t08` · D03, D01, D06, migration 005 | **Hoàn thành ([báo cáo T08](T08-REPORT.md)). Dừng tại T08.** |
 | T09 trở đi | Giữ nguyên thứ tự lộ trình đã duyệt (Opportunity Engine `D07`, Campaign Scheduler `D05`, Live Social Publishing & Reconciliation, Revenue Sync `D08`) | Chưa lập kế hoạch triển khai chi tiết |
 
-## Phạm vi T08 đề xuất — Product Scoring (chưa bắt đầu, chờ phê duyệt)
+## Đề xuất T09 · Chờ phê duyệt riêng
 
-- Triển khai bộ chấm điểm minh bạch (deterministic scoring rules trên dữ liệu thật: mức hoa hồng ước tính, biên giá, độ đầy đủ & trạng thái xác minh metadata, trạng thái điều kiện Affiliate, mức sẵn sàng nội dung — tuyệt đối không bịa lượt bán/đánh giá sao hay xu hướng giả).
-- Tùy chọn phân tích ưu/nhược điểm hỗ trợ bởi Gemini Free Tier theo yêu cầu thủ công (dùng chung cache 30 phút & trần `20` lượt / `50.000` token/ngày), hiển thị lý do điểm số rõ ràng trên D03/Product Hunter để ưu tiên sản phẩm cần làm nội dung.
-- Lưu lịch sử điểm số vào SQLite, kiểm thử đầy đủ và Visual QA ở `1440 × 900` & `1024 × 640`.
+Opportunity Engine tại D07. Bắt đầu từ nhu cầu đã ẩn danh do người vận hành nhập, ghép với dữ kiện sản phẩm còn hiệu lực và giải thích điểm phù hợp. Chỉ soạn nháp để duyệt từng phản hồi, giữ khóa quyền affiliate và không tự gửi.
 
 ## Blocker vận hành còn mở
 

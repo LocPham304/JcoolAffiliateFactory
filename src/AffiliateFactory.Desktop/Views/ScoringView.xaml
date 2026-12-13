@@ -1,0 +1,195 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.ScoringView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="Show"/>
+        <conv:BoolToVisibilityConverter x:Key="Hide" Invert="True"/>
+        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <DockPanel Visibility="{Binding Editing,Converter={StaticResource Hide}}">
+            <UniformGrid Columns="4" DockPanel.Dock="Top" Margin="0,0,-8,8">
+                <Border Style="{StaticResource CardBorderStyle}" Padding="10,8" Margin="0,0,8,0">
+                    <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.Scored}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource PrimaryTextBrush}"/>
+                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="ĐÃ CHẤM" VerticalAlignment="Center"/></DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Padding="10,8" Margin="0,0,8,0">
+                    <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.High}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}"/>
+                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="ƯU TIÊN CAO" VerticalAlignment="Center"/></DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Padding="10,8" Margin="0,0,8,0">
+                    <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.Missing}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource WarningBrush}"/>
+                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="THIẾU DỮ LIỆU" VerticalAlignment="Center"/></DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Padding="10,8" Margin="0,0,8,0">
+                    <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.Stale}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource SecondaryTextBrush}"/>
+                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="CẦN TÍNH LẠI" VerticalAlignment="Center"/></DockPanel>
+                </Border>
+            </UniformGrid>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" Height="34">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" IsEnabled="{Binding Ready}" Margin="8,0,-6,0">
+                    <Button Command="{Binding ScoreSelected}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,0" Padding="10,6" Content="Chấm chọn" ToolTip="Các mục đã tích trong bảng, hoặc dòng đang xem"/>
+                    <Button Command="{Binding ScoreAll}" Content="Chấm tất cả" ToolTip="Cả kho và Hunter, bỏ qua điểm còn mới"/>
+                    <Button Command="{Binding Evaluate}" Content="Gemini" ToolTip="Đánh giá các mục đã tích hoặc dòng đang xem"/>
+                    <Button Command="{Binding Profile}" Content="Trọng số"/>
+                </StackPanel>
+                <ComboBox Width="138" ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" Margin="0,0,6,0"/>
+                <TextBox Padding="6,2" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=150}" Tag="Nhập giá trị lọc…"/>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,7,0,0">
+                <Button DockPanel.Dock="Right" Command="{Binding Cancel}" Content="Hủy" Visibility="{Binding Ready,Converter={StaticResource Hide}}"/>
+                <TextBlock Text="{Binding Quota}" VerticalAlignment="Center" Style="{StaticResource MutedCaptionStyle}" FontSize="11"/>
+                <TextBlock Text="{Binding Message}" ToolTip="{Binding Message}" TextTrimming="CharacterEllipsis" TextAlignment="Right" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource SuccessBrush}"/>
+            </DockPanel>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.67*"/><ColumnDefinition Width="*" MinWidth="322"/></Grid.ColumnDefinitions>
+                <Grid Margin="0,0,10,0">
+                    <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" RowHeight="50" CanUserSortColumns="True"
+                              EnableRowVirtualization="True" ScrollViewer.HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="40" Header="✓">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><CheckBox IsChecked="{Binding Marked,UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="144" Header="Sản phẩm" SortMemberPath="Title">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel ToolTip="{Binding Title}">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Margin="0,3,0,0" Foreground="{StaticResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Điểm" Binding="{Binding ScoreText}" Width="70" SortMemberPath="Score.Confirmed"/>
+                            <DataGridTextColumn Header="Phủ" Binding="{Binding Coverage}" Width="58" SortMemberPath="Score.Coverage"/>
+                            <DataGridTextColumn Header="Ưu tiên" Binding="{Binding PriorityLabel}" Width="98" SortMemberPath="Score.Priority"/>
+                            <DataGridTextColumn Header="Affiliate" Binding="{Binding Gate}" Width="98" SortMemberPath="Gate"/>
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding State}" Width="106" SortMemberPath="State"/>
+                            <DataGridTextColumn Header="Gộp (đ)" Binding="{Binding Gross}" Width="100" SortMemberPath="Score.GrossVnd"/>
+                            <DataGridTextColumn Header="Sàn" Binding="{Binding Market}" Width="100" SortMemberPath="Market"/>
+                            <DataGridTextColumn Header="Danh mục" Binding="{Binding Category}" Width="160" SortMemberPath="Category"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel VerticalAlignment="Center" Margin="18" Visibility="{Binding Empty,Converter={StaticResource Show}}">
+                        <TextBlock Text="Chưa có mục phù hợp" FontSize="16" FontWeight="SemiBold" TextAlignment="Center"/>
+                        <TextBlock Text="Xóa bộ lọc hoặc thêm sản phẩm ở Kho sản phẩm hay Product Hunter." Margin="0,8,0,0" TextAlignment="Center" Style="{StaticResource MutedCaptionStyle}"/>
+                    </StackPanel>
+                </Grid>
+                <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="12">
+                    <Grid>
+                        <TextBlock Text="Chọn một dòng để xem điểm, bằng chứng và lịch sử đánh giá." Style="{StaticResource MutedCaptionStyle}" VerticalAlignment="Center" TextAlignment="Center" Visibility="{Binding Empty,Converter={StaticResource Show}}"/>
+                        <DockPanel Visibility="{Binding Empty,Converter={StaticResource Hide}}">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="{Binding Selected.Title}" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Selected.Range}" Foreground="#ADB5FF" FontWeight="SemiBold" Margin="0,4"/>
+                                <TextBlock Text="{Binding Selected.Detail}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5"/>
+                                <ProgressBar Height="4" Margin="0,6,0,6" Minimum="0" Maximum="100" Value="{Binding Selected.Score.Coverage,Mode=OneWay,FallbackValue=0}" Background="#303648" BorderThickness="0" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                <TextBlock Text="{Binding Selected.Gate,StringFormat='Affiliate · {0}  /  Không cấp quyền đăng'}" FontSize="11.5" Foreground="{StaticResource WarningBrush}" Margin="0,0,0,6"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Bottom" Margin="0,7,0,0" IsEnabled="{Binding Ready}">
+                                <Button Content="Nhu cầu" Command="{Binding Demand}"/>
+                                <Button Content="{Binding Selected.Origin}" Command="{Binding OpenSource}"/>
+                                <Button Content="Mở D06" Command="{Binding OpenContent}" IsEnabled="{Binding CanOpenContent}" ToolTip="Chỉ dùng khi sản phẩm đã có điểm mới trong kho"/>
+                            </StackPanel>
+                            <TabControl SelectedIndex="{Binding Pane}">
+                                <TabItem Header="Chi tiết">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding Selected.Lines}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource BorderBrushSubtle}" Padding="0,0,6,8" Margin="0,0,0,8">
+                                                        <StackPanel>
+                                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Points}" FontWeight="Bold" Foreground="#ADB5FF"/>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/></DockPanel>
+                                                            <TextBlock Text="{Binding Detail}" Margin="0,3" TextWrapping="Wrap" FontSize="12"/>
+                                                            <TextBlock Text="{Binding Source}" Style="{StaticResource MutedCaptionStyle}" FontSize="11"/>
+                                                            <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" FontSize="11.5" Foreground="{StaticResource WarningBrush}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Gợi ý AI">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel>
+                                            <TextBlock Text="Gợi ý cần rà soát · Không đổi điểm" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="0,0,0,6"/>
+                                            <TextBlock Text="{Binding Selected.Advice}" TextWrapping="Wrap" LineHeight="18" FontSize="12.5"/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Lịch sử">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <TextBlock Text="{Binding History}" TextWrapping="Wrap" LineHeight="18" FontSize="12"/>
+                                    </ScrollViewer>
+                                </TabItem>
+                            </TabControl>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </DockPanel>
+        <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding Editing,Converter={StaticResource Show}}" MaxWidth="900">
+            <DockPanel>
+                <TextBlock Text="{Binding Editor.Heading}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" DockPanel.Dock="Top" Margin="0,0,0,14"/>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,12,0,0">
+                    <Button Content="Khôi phục trọng số" Visibility="{Binding Editor.Demand,Converter={StaticResource Hide}}" Command="{Binding Restore}"/>
+                    <Button Content="Đóng" Command="{Binding Close}"/>
+                    <Button Content="Lưu thay đổi" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding Save}"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid>
+                        <StackPanel Visibility="{Binding Editor.Demand,Converter={StaticResource Hide}}">
+                            <TextBlock Text="TRỌNG SỐ · Tổng phải bằng 100" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,8"/>
+                            <UniformGrid Columns="6">
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Hoa hồng" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Weights[0], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Nhu cầu" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Weights[1], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Giá" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Weights[2], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Nội dung" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Weights[3], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Khách hàng" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Weights[4], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Metadata" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Weights[5], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            </UniformGrid>
+                            <UniformGrid Columns="4">
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Ưu tiên cao từ" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.High, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Tiềm năng từ" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Promising, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Độ phủ tối thiểu %" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Coverage, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Hạn dữ liệu (ngày)" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Days, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,10" Text="Ưu tiên cao cần tên, nhu cầu, giá đã rà soát và độ phủ từ 80%. Điểm chỉ để sàng lọc, không dự báo xác suất mua."/>
+                            <StackPanel Margin="0,0,8,8"><TextBlock Text="Khoảng giá mục tiêu (đ) · Ví dụ 50000-200000, 300000-500000" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Bands, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            <TextBlock Style="{StaticResource MutedCaptionStyle}" Text="Khoảng giá theo sở thích kinh doanh, chưa có thống kê chuyển đổi."/>
+                            <TextBlock Text="Nhóm khách = từ khóa trong danh mục · mỗi dòng một quy tắc" Margin="0,14,0,5"/>
+                            <TextBlock Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4" Text="Gợi ý chỉ để phân loại tại máy."/>
+                            <TextBox Text="{Binding Editor.Rules,UpdateSourceTrigger=PropertyChanged}" Height="145" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                            <UniformGrid Columns="4" Margin="0,10,0,0">
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="Nhãn · Thiếu dữ liệu" Style="{StaticResource MutedCaptionStyle}"/><TextBox MaxLength="16" Text="{Binding Editor.Labels[0], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="Nhãn · Thấp" Style="{StaticResource MutedCaptionStyle}"/><TextBox MaxLength="16" Text="{Binding Editor.Labels[1], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="Nhãn · Tiềm năng" Style="{StaticResource MutedCaptionStyle}"/><TextBox MaxLength="16" Text="{Binding Editor.Labels[2], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="Nhãn · Cao" Style="{StaticResource MutedCaptionStyle}"/><TextBox MaxLength="16" Text="{Binding Editor.Labels[3], UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Editor.Demand,Converter={StaticResource Show}}">
+                            <TextBlock Text="Chỉ nhập số liệu có quyền sử dụng. Để trống khi chưa biết. Không nhập thông tin cá nhân." Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,12"/>
+                            <UniformGrid Columns="4">
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Số đã bán" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Sales, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Lượt đánh giá" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Reviews, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Sao (0–5)" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Stars, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,8,8"><TextBlock Text="Lượt hỏi mua" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Requests, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            </UniformGrid>
+                            <StackPanel Margin="0,0,8,8"><TextBlock Text="Nguồn quan sát" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Source, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            <StackPanel Margin="0,0,8,8"><TextBlock Text="Thời điểm quan sát · giờ địa phương yyyy-MM-dd HH:mm" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,4"/><TextBox Text="{Binding Editor.Observed, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            <CheckBox Content="Đã xác minh nguồn và số liệu" IsChecked="{Binding Editor.Verified}"/>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -65,6 +65,9 @@ public static class DependencyInjection
         services.AddSingleton<ProductHunterService>();
         services.AddSingleton<PromptTemplateLibrary>();
         services.AddSingleton<AIContentService>();
+        services.AddSingleton<IScoringStore, SqliteScoringStore>();
+        services.AddSingleton<ProductScoringService>();
+        services.AddSingleton<ProductEvaluationService>();
         services.AddSingleton<PublishingService>();
         services.AddSingleton<DraftReviewService>();
         services.AddSingleton<IntegrationStatusService>();

@@ -18,7 +18,7 @@ JcoolAffiliateFactory/
 ├── src/
 │   ├── AffiliateFactory.Core/           # Thực thể miền, enum trạng thái, hợp đồng, kiểm tra hợp lệ (không phụ thuộc tầng ngoài)
 │   ├── AffiliateFactory.Application/    # AiEngine, AIContentService, PromptTemplateLibrary, ProductHunterService, AccountManagerService, ProductService, AffiliateLinkService, PublishingService, DraftReviewService, AppBootstrapService
-│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–004), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
+│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–005), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
 │   ├── AffiliateFactory.Worker/         # BackgroundExecutionService (IWorkerCoordinator), hủy bằng CancellationToken, cô lập lỗi
 │   └── AffiliateFactory.Desktop/        # WPF views, ViewModels, MVVM nhẹ, NavigationService, DI composition root, xử lý ngoại lệ toàn cục
 ├── tests/
@@ -26,8 +26,8 @@ JcoolAffiliateFactory/
 │   ├── AffiliateFactory.Application.Tests/
 │   └── AffiliateFactory.Integration.Tests/
 ├── prototypes/                          # Tham chiếu kỹ thuật T00 và T01 được bảo toàn
-├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T07 reports
-└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T07)
+├── docs/                                # PRD, SRS, ARCHITECTURE, DATABASE, INTEGRATION-MATRIX, TASKS, T00–T08 reports
+└── design_UI/                           # Design System, đặc tả 10 màn hình và ảnh chụp QA thực tế (T03–T08)
 ```
 
 Chiều phụ thuộc một chiều (không vòng lặp):
@@ -56,3 +56,9 @@ Chiều phụ thuộc một chiều (không vòng lặp):
 - **Ngoại lệ toàn cục:** Đăng ký `DispatcherUnhandledException`, `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`; mọi thông điệp đều đi qua `ISensitiveDataRedactor` trước khi ghi log.
 - **Worker nền (`BackgroundExecutionService`):** Không tự động đăng bài, không duyệt web, không chạy chiến dịch khi mở app; chỉ chạy tác vụ được gọi tường minh với `CancellationToken`, `CorrelationId` và cô lập lỗi.
 - **Đóng ứng dụng (`App.OnExit`):** Ghi nhật ký tắt ứng dụng, gọi `host.StopAsync()` hủy an toàn mọi tác vụ nền trong 5 giây và xả bộ đệm `Log.CloseAndFlush()`.
+
+## 5. Đánh giá sản phẩm T08
+
+- `ProductScoringService` ghép ảnh chụp dữ liệu trong bộ nhớ từ IAppRepository và IScoringStore. SHA-256 bao gồm loại đối tượng, metadata, link được xét, nhu cầu, hồ sơ và trạng thái còn hạn. Đọc và chấm chạy ngoài luồng giao diện, có CancellationToken. `SqliteScoringStore` lưu các thay đổi trong SQLite, D01 dùng điểm còn hiệu lực.
+- `ProductEvaluationService` kiểm tra lại dấu vân tay trước mỗi mục đã chọn, dùng mẫu JSON nhúng và danh sách gợi ý giới hạn, kiểm định lại cả khi đọc cache. D06 và T08 đi qua cùng `AIContentService.GenerateValidatedAsync`, dùng một SemaphoreSlim trong tiến trình, IAIProvider, bộ đếm DPAPI, cache 30 phút và AIUsages. Không sinh AI khi nhập, mở tab hay chấm cục bộ.
+- ScoringViewModel trong D03 điều khiển chọn lô, xác nhận, hủy, cấu hình và xem lịch sử. Chuyển D06 chỉ chọn sản phẩm trong kho. Quyền link, kiểm định nội dung và duyệt nháp tiếp tục theo D04/D06.

@@ -73,6 +73,7 @@ public sealed class ProductsViewModel : PageViewModelBase
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
         ProductHunterService productHunterService,
+        ScoringViewModel scoring,
         INavigationService navigationService,
         IShellFeedbackService feedback)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Products))
@@ -82,6 +83,8 @@ public sealed class ProductsViewModel : PageViewModelBase
         this.navigationService = navigationService;
         this.feedback = feedback;
         Hunter = new ProductHunterViewModel(productHunterService, feedback);
+        Scoring = scoring;
+        productHunterService.CandidatesChanged += (_, _) => _ = RefreshAsync();
 
         Products = [];
         Categories = ["Tất cả danh mục"];
@@ -102,6 +105,33 @@ public sealed class ProductsViewModel : PageViewModelBase
 
         this.productService.CatalogChanged += (_, _) => _ = RefreshAsync();
         this.affiliateLinkService.LinksChanged += (_, _) => _ = RefreshAsync();
+    }
+
+    public ScoringViewModel Scoring { get; }
+
+    public async Task FocusAsync(Core.Entities.ScoreTarget target)
+    {
+        if (target.Hunter)
+        {
+            Hunter.SelectedMarketplace = Hunter.Marketplaces[0];
+            Hunter.SelectedStatusFilter = Hunter.StatusFilters[0];
+            Hunter.SelectedSourceFilter = "Tất cả nguồn";
+            Hunter.SelectedDuplicateFilter = Hunter.DuplicateFilters[0];
+            Hunter.SearchQuery = "";
+            await Hunter.LoadAsync();
+            Hunter.SelectedCandidate = Hunter.Candidates.FirstOrDefault(x => x.Id == target.Id);
+            ActiveTabIndex = 1;
+        }
+        else
+        {
+            SelectedMarketplace = Marketplaces[0];
+            SelectedAffiliateFilter = AffiliateFilters[0];
+            SelectedCategory = Categories[0];
+            SearchQuery = "";
+            await ReloadQueryAsync();
+            SelectedProduct = Products.FirstOrDefault(x => x.Id == target.Id);
+            ActiveTabIndex = 0;
+        }
     }
 
     public ProductHunterViewModel Hunter { get; }
@@ -254,6 +284,7 @@ public sealed class ProductsViewModel : PageViewModelBase
 
         await ReloadQueryAsync(ct);
         await Hunter.LoadAsync(ct);
+        await Scoring.LoadAsync(ct);
     }
 
     private async Task ReloadQueryAsync(CancellationToken ct = default)

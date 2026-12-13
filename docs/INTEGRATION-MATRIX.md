@@ -1,6 +1,6 @@
-# Ma trận tích hợp · T07
+# Ma trận tích hợp · T08
 
-Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
+Ngày cập nhật 13/12/2026. Xem [báo cáo T08](T08-REPORT.md). Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
 
 ## Google Gemini & Bảo mật thông tin xác thực
 
@@ -57,6 +57,15 @@ Ngày cập nhật 12/12/2026. Đối chiếu bằng chứng chi tiết tại [T
 | Nhập URL thủ công (đơn/hàng loạt), dán Clipboard, nhập tệp CSV tiếng Việt (UTF-8 / UTF-8 BOM, 16 cột), phát hiện trùng lặp lô/ứng viên/D03 & đưa hàng loạt vào D03 theo transaction nguyên tử (≥ 1.000 dòng) | VERIFIED | T07 §1–§3 (`ManualUrlDiscoveryProvider`, `ClipboardDiscoveryProvider`, `CsvDiscoveryProvider`, `ProductHunterService`, `Migration 004`, QA WPF thật `v0.7.0-t07` + đồng bộ D06 không cần khởi động lại). |
 | Shopee Open Platform API, TikTok Shop Partner API, Lazada Open Platform API | REQUIRES PERMISSION | Đã có điểm mở rộng `IProductDiscoveryProvider` nhưng chưa có tài khoản/khóa đối tác API chính thức; hiển thị trung thực `CHƯA CẤP QUYỀN / KHÔNG KHẢ DỤNG`. |
 | Scraping trang sàn bị hạn chế, vượt CAPTCHA, dùng cookie trái phép hoặc tự tải ảnh từ URL chưa được phép | UNSUPPORTED | Bị cấm tuyệt đối trong thiết kế. |
+
+## Chấm điểm và đánh giá T08
+
+| Thao tác | Trạng thái | Bằng chứng và phạm vi |
+|---|---|---|
+| Chấm cục bộ D03 và Hunter, lịch sử, cấu hình, lọc, chuyển D06 và thống kê D01 | VERIFIED | [T08](T08-REPORT.md), SQLite mẫu, WPF thật và xUnit. Giá, nhu cầu và mốc kinh doanh trong QA đều là dữ liệu thử. |
+| Đánh giá JSON thủ công bằng model D02 | VERIFIED | Một lần tạo thật, 470 token, kiểm tra lại từ cache với 0 HTTP mới. Mẫu product-evaluation/v1.0.0. Dùng chung DPAPI và hạn mức với D06. |
+| Hết hạn mức, lỗi API, đầu ra sai cấu trúc và hủy | VERIFIED | Kiểm thử cục bộ và mô phỏng. Không cố gây lỗi quota trên mạng thật. |
+| Doanh thu thực, dữ liệu xu hướng tự động, tự cấp quyền đăng từ điểm hoặc AI | UNSUPPORTED | Không suy diễn hoặc tự nâng quyền. Muasam.pro vẫn bị chặn quảng bá. |
 
 ## Opportunity Engine
 
