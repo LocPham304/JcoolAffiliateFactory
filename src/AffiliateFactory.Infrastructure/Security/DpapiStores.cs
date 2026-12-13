@@ -138,7 +138,7 @@ public sealed class DpapiCredentialStore(string directory) : ICredentialStore
             {
                 using var store = new ProtectedStore<CredentialVaultData>(directory, VaultFileName);
                 return store.State.Grants.TryGetValue(service, out var grant) && !string.IsNullOrWhiteSpace(grant.Token)
-                    ? new SocialGrant { Token = grant.Token, ExpiresUtc = grant.ExpiresUtc, LongLivedSinceUtc = grant.LongLivedSinceUtc }
+                    ? new SocialGrant { Token = grant.Token, ExpiresUtc = grant.ExpiresUtc, VerifiedPageId = grant.VerifiedPageId, LongLivedSinceUtc = grant.LongLivedSinceUtc }
                     : null;
             }
             catch (Exception ex) when (ex is CryptographicException or JsonException or InvalidDataException)
@@ -164,7 +164,7 @@ public sealed class DpapiCredentialStore(string directory) : ICredentialStore
                 store.State.Grants[service] = new SocialGrant
                 {
                     Token = grant.Token,
-                    ExpiresUtc = grant.ExpiresUtc, LongLivedSinceUtc = grant.LongLivedSinceUtc
+                    ExpiresUtc = grant.ExpiresUtc, VerifiedPageId = grant.VerifiedPageId, LongLivedSinceUtc = grant.LongLivedSinceUtc
                 };
             }
             store.Save();

@@ -209,6 +209,7 @@ public sealed class AccountManagerTests : IDisposable
                     data = new[]
                     {
                         new { permission = "pages_show_list", status = "granted" },
+                        new { permission = "pages_read_engagement", status = "granted" },
                         new { permission = "pages_manage_posts", status = "granted" }
                     }
                 })
@@ -248,7 +249,7 @@ public sealed class AccountManagerTests : IDisposable
         // Facebook Page discovery -> missing permission rejected -> valid Page connected using Page Token only -> Revoke
         var discovery = await manager.DiscoverFacebookPagesAsync(fbUserToken);
         Assert.Equal(2, discovery.Pages.Count);
-        Assert.Equal(2, discovery.Permissions.Count);
+        Assert.Equal(3, discovery.Permissions.Count);
         Assert.Null(creds.ReadGrant(SocialChannel.Facebook)); // User token NEVER saved!
 
         var readOnlyPage = discovery.Pages.Single(p => p.Id == "889");

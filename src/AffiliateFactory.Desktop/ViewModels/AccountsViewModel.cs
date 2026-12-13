@@ -116,7 +116,7 @@ public sealed class AccountsViewModel : PageViewModelBase
 
     private void InspectLocal()
     {
-        try { readiness = callbacks.Inspect(CallbackUri); }
+        try { readiness = callbacks.Inspect(IsFacebookSelected ? new Uri(FacebookPolicy.Redirect) : CallbackUri); }
         catch { readiness = new(false, false, false, false, "Không đọc được cấu hình. Xem docs/THREADS-SETUP.md."); }
         OnPropertyChanged(nameof(LocalChecks));
         OnPropertyChanged(nameof(LocalHint));
@@ -129,7 +129,32 @@ public sealed class AccountsViewModel : PageViewModelBase
     private string facebookLastVerifiedText = "Chưa xác minh kết nối";
     private string facebookTokenMinutesText = "60";
     private DiscoveredFacebookPage? selectedFacebookPage;
-    private string facebookPermissionsSummary = "Chưa kiểm tra quyền. Dán User Token ngắn hạn từ Graph API Explorer để khám phá Page.";
+    private string facebookPermissionsSummary = "Cần pages_show_list, pages_read_engagement và pages_manage_posts.";
+    private DateTimeOffset? pageUntil;
+    private string fbAppId = "";
+    private System.Windows.Media.Imaging.BitmapImage? avatar;
+    public string FacebookAppId { get => fbAppId; set => SetProperty(ref fbAppId, value); }
+    public string FacebookConfig { get; set; } = "";
+    public string FacebookRedirect => FacebookPolicy.Redirect;
+    public System.Windows.Media.Imaging.BitmapImage? Avatar { get => avatar; private set => SetProperty(ref avatar, value); }
+    private async Task LoadAvatarAsync(CancellationToken ct)
+    {
+        Avatar = null;
+        try
+        {
+            if (await accountManager.FacebookPictureAsync(ct) is not { } bytes) return;
+            using var stream = new System.IO.MemoryStream(bytes);
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 72;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+            Avatar = image;
+        }
+        catch { /* A missing avatar must not invalidate an authenticated Page. */ }
+    }
 
     public AccountsViewModel(AccountManagerService accountManager, IShellFeedbackService feedback, ILocalOAuthCallbackService callbacks)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Accounts))
@@ -156,7 +181,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         VerifyThreadsCommand = new AsyncRelayCommand(VerifyThreadsAsync, () => !IsBusy);
         RequestDisconnectThreadsCommand = new RelayCommand(RequestDisconnectThreads, () => !IsBusy);
 
-        ConnectFacebookPageCommand = new AsyncRelayCommand(ConnectFacebookPageAsync, () => !IsBusy && SelectedFacebookPage != null);
+        ConnectFacebookPageCommand = new AsyncRelayCommand(ConnectFacebookPageAsync, () => !IsBusy && SelectedFacebookPage?.CanCreateContent == true);
         VerifyFacebookCommand = new AsyncRelayCommand(VerifyFacebookAsync, () => !IsBusy);
         RequestDisconnectFacebookCommand = new RelayCommand(RequestDisconnectFacebook, () => !IsBusy);
     }
@@ -195,7 +220,7 @@ public sealed class AccountsViewModel : PageViewModelBase
                 OnPropertyChanged(nameof(IsGeminiSelected));
                 OnPropertyChanged(nameof(IsMuasamSelected));
                 OnPropertyChanged(nameof(IsThreadsSelected));
-                if (IsThreadsSelected) InspectLocal();
+                if (IsThreadsSelected || IsFacebookSelected) InspectLocal();
                 OnPropertyChanged(nameof(IsFacebookSelected));
             }
         }
@@ -453,32 +478,53 @@ public sealed class AccountsViewModel : PageViewModelBase
         });
     }
 
-    public async Task DiscoverFacebookPagesFromBoxAsync(string userToken)
-    {
-        ClearPanelMessages();
-        await RunCancellableAsync("Đang khám phá Facebook Page quản lý và kiểm tra quyền...", async ct =>
+    public Task ConnectFacebookAsync(string secret) =>
+        RunCancellableAsync("Đang chờ đăng nhập Facebook và kiểm tra quyền…", async ct =>
         {
-            var discovery = await accountManager.DiscoverFacebookPagesAsync(userToken, ct);
-            DiscoveredFacebookPages.Clear();
-            foreach (var page in discovery.Pages)
-                DiscoveredFacebookPages.Add(page);
-
-            SelectedFacebookPage = DiscoveredFacebookPages.FirstOrDefault(p => p.CanCreateContent)
-                                   ?? DiscoveredFacebookPages.FirstOrDefault();
-
-            var granted = discovery.Permissions
-                .Where(p => string.Equals(p.Status, "granted", StringComparison.OrdinalIgnoreCase))
-                .Select(p => p.Permission)
-                .ToArray();
-
-            FacebookPermissionsSummary = granted.Length > 0
-                ? $"Quyền đã cấp ({granted.Length}): {string.Join(", ", granted)}"
-                : "Không đọc được danh sách quyền chi tiết từ /me/permissions.";
-
-            PanelSuccessMessage = discovery.Pages.Count > 0
-                ? $"Tìm thấy {discovery.Pages.Count} Page quản lý. Chọn Page có quyền CREATE_CONTENT để lưu Page Token (User Token không được lưu)."
-                : "Không tìm thấy Facebook Page nào được quản lý bởi tài khoản này.";
+            ResetFacebookSelection();
+            InspectLocal();
+            if (!LocalReady) throw new LocalOAuthException(LocalHint);
+            FacebookLoginResult session;
+            try
+            {
+                session = await accountManager.FacebookLoginAsync(FacebookAppId.Trim(), FacebookConfig.Trim(), secret, callbacks,
+                    url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }), ct);
+            }
+            finally { InspectLocal(); }
+            await DiscoverAsync(session.Token, session.User.Name, session.Until, ct);
         });
+
+    public Task DiscoverFacebookPagesFromBoxAsync(string userToken) =>
+        RunCancellableAsync("Đang kiểm tra danh sách Trang…", async ct =>
+        {
+            ResetFacebookSelection();
+            if (!int.TryParse(FacebookTokenMinutesText, out var minutes) || minutes is < 1 or > 60)
+                throw new LocalOAuthException("Nhập số phút còn lại từ 1 đến 60.");
+            await DiscoverAsync(userToken, "Phiên thủ công", DateTimeOffset.UtcNow.AddMinutes(minutes), ct);
+        });
+
+    private void ResetFacebookSelection()
+    {
+        SelectedFacebookPage = null;
+        DiscoveredFacebookPages.Clear();
+        FacebookPermissionsSummary = "Chưa kiểm tra quyền.";
+        pageUntil = null;
+    }
+
+    private async Task DiscoverAsync(string token, string user, DateTimeOffset until, CancellationToken ct)
+    {
+        var discovery = await accountManager.DiscoverFacebookPagesAsync(token, ct);
+        var missing = FacebookPolicy.Scope.Split(',').Where(p =>
+            !discovery.Permissions.Any(g => g.Permission == p && g.Status == "granted")).ToArray();
+        FacebookPermissionsSummary = missing.Length == 0
+            ? $"{user}   ·   Đã cấp đủ 3 quyền   ·   {FacebookPolicy.Scope.Replace(",", ", ")}"
+            : "Thiếu quyền " + string.Join(", ", missing);
+        if (missing.Length > 0) throw new MetaException(MetaIssue.Denied);
+        pageUntil = until;
+        foreach (var page in discovery.Pages) DiscoveredFacebookPages.Add(page);
+        if (!DiscoveredFacebookPages.Any(x => x.CanCreateContent))
+            PanelErrorMessage = "Chưa có Trang đủ quyền. Kiểm tra quyền tạo nội dung hoặc tạo Trang trong Facebook.";
+        else PanelSuccessMessage = $"Đã xác minh {user}. Chọn một trong {discovery.Pages.Count} Trang và bấm Lưu Trang.";
     }
 
     protected override async Task LoadCoreAsync(CancellationToken ct)
@@ -531,9 +577,12 @@ public sealed class AccountsViewModel : PageViewModelBase
         // Facebook
         var fbOverview = accounts.First(a => a.Platform == PlatformType.Facebook);
         FacebookStatus = fbOverview.Status;
+        if (FacebookAppId == "") FacebookAppId = await accountManager.FacebookAppIdAsync(ct) ?? "";
+        if (FacebookStatus == ConnectionStatus.Connected && pageUntil == null)
+            FacebookPermissionsSummary = "Đã kiểm tra khi chọn Trang   ·   CREATE_CONTENT   ·   " + FacebookPolicy.Scope.Replace(",", ", ");
         FacebookAccountSummary = fbOverview.SelectedTarget;
         FacebookLastVerifiedText = fbOverview.LastVerifiedUtc is { } fdt
-            ? $"Xác minh gần nhất: {fdt:yyyy-MM-dd HH:mm:ss} UTC"
+            ? $"Xác minh {fdt.LocalDateTime:dd/MM HH:mm}   ·   Hạn phiên cục bộ {fbOverview.TokenExpiresUtc?.LocalDateTime:dd/MM HH:mm}"
             : "Chưa xác minh kết nối trực tuyến";
     }
 
@@ -703,15 +752,17 @@ public sealed class AccountsViewModel : PageViewModelBase
     private async Task ConnectFacebookPageAsync()
     {
         ClearPanelMessages();
-        if (SelectedFacebookPage == null) return;
+        if (SelectedFacebookPage == null || pageUntil == null) return;
         var minutes = int.TryParse(FacebookTokenMinutesText, out var parsed) ? parsed : 60;
 
         await RunCancellableAsync("Đang xác minh quyền Page và lưu Page Access Token...", async ct =>
         {
-            var target = await accountManager.ConnectFacebookPageAsync(SelectedFacebookPage, minutes, ct);
+            var target = await accountManager.ConnectFacebookPageAsync(SelectedFacebookPage, minutes, ct, pageUntil);
+            SelectedFacebookPage = null;
+            DiscoveredFacebookPages.Clear();
+            await LoadAvatarAsync(ct);
             await RefreshAsync();
-            PanelSuccessMessage = $"Đã kết nối Facebook Page '{target.Name}' (ID {target.Id}) bằng Page Access Token mã hóa DPAPI. T04 chưa bật đăng bài.";
-            feedback.ShowToast("Kết nối Facebook Page thành công", $"Đã chọn Page {target.Name}.", "Success");
+            PanelSuccessMessage = $"Đã kết nối Facebook Page '{target.Name}' (ID {target.Id}) và lưu phiên bằng DPAPI.";
         });
     }
 
@@ -721,6 +772,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         await RunCancellableAsync("Đang kiểm tra kết nối Facebook Page...", async ct =>
         {
             var overview = await accountManager.VerifyFacebookConnectionAsync(ct);
+            if (overview.Status == ConnectionStatus.Connected) await LoadAvatarAsync(ct);
             await RefreshAsync();
             if (overview.Status == ConnectionStatus.Connected)
                 PanelSuccessMessage = $"Kết nối Facebook Page hợp lệ: {overview.SelectedTarget}.";
@@ -738,8 +790,8 @@ public sealed class AccountsViewModel : PageViewModelBase
             async () =>
             {
                 var result = await accountManager.DisconnectFacebookAsync();
-                DiscoveredFacebookPages.Clear();
-                SelectedFacebookPage = null;
+                ResetFacebookSelection();
+                Avatar = null;
                 await RefreshAsync();
                 PanelSuccessMessage = result.Message;
                 feedback.ShowToast("Đã ngắt kết nối Facebook Page", result.Message, "Warning");
@@ -761,6 +813,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         }
         catch (OperationCanceledException)
         {
+            if (IsFacebookSelected && !activeOperationCts.IsCancellationRequested) { PanelErrorMessage = "Hết thời gian chờ. Kết nối lại Facebook."; return; }
             if (IsThreadsSelected && !activeOperationCts.IsCancellationRequested)
             {
                 PanelErrorMessage = "Hết thời gian chờ Threads. Hãy kiểm tra lại kết nối.";
@@ -772,7 +825,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         }
         catch (Exception ex)
         {
-            PanelErrorMessage = IsThreadsSelected ? AccountManagerService.ThreadsFailure(ex) : "Không hoàn tất thao tác. Kiểm tra lại cấu hình.";
+            PanelErrorMessage = IsThreadsSelected ? AccountManagerService.ThreadsFailure(ex) : IsFacebookSelected ? FacebookPolicy.Error(ex) : "Không hoàn tất thao tác. Kiểm tra lại cấu hình.";
         }
         finally
         {

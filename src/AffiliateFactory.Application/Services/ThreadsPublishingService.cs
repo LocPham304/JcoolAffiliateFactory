@@ -28,7 +28,7 @@ public sealed class ThreadsPublishingService(IAppRepository repository, IThreads
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     public event Action? Changed;
-    public Task<IReadOnlyList<ThreadsOperation>> HistoryAsync(CancellationToken ct = default) => journal.ReadAsync(ct);
+    public Task<IReadOnlyList<PublishingOperation>> HistoryAsync(CancellationToken ct = default) => journal.ReadAsync(ct);
 
     public async Task<IReadOnlyList<ThreadsSource>> SourcesAsync(CancellationToken ct = default)
     {
@@ -60,7 +60,7 @@ public sealed class ThreadsPublishingService(IAppRepository repository, IThreads
         return new(accountId, preview);
     }
 
-    public async Task<ThreadsOperation> PublishConfirmedAsync(ApprovedForPublishing approval,
+    public async Task<PublishingOperation> PublishConfirmedAsync(ApprovedForPublishing approval,
         Action<string, bool> progress, CancellationToken ct)
     {
         if (!approval.Consume() || !gate.Wait(0)) throw new InvalidOperationException("Lượt duyệt đã dùng hoặc đang bận.");
@@ -70,7 +70,7 @@ public sealed class ThreadsPublishingService(IAppRepository repository, IThreads
             var account = approval.AccountId;
             await ValidateAsync(preview, ct);
             var now = clock.GetUtcNow();
-            var item = new ThreadsOperation(Guid.NewGuid().ToString("N"), account, preview.DraftId, preview.Hash,
+            var item = new PublishingOperation(Guid.NewGuid().ToString("N"), account, preview.DraftId, preview.Hash,
                 PublishingStatus.Publishing, now, now);
             var key = DomainValidation.ComputePublishingDeduplicationKey(SocialChannel.Threads, account, new(preview.FinalText));
             await journal.ReserveAsync(item, key, ct);
@@ -120,7 +120,7 @@ public sealed class ThreadsPublishingService(IAppRepository repository, IThreads
     }
 
     // Read-only recovery, including operations interrupted after the durable container checkpoint.
-    public async Task<ThreadsOperation> ReconcileAsync(string operationId, CancellationToken ct)
+    public async Task<PublishingOperation> ReconcileAsync(string operationId, CancellationToken ct)
     {
         if (!gate.Wait(0)) throw new InvalidOperationException();
         try
@@ -145,13 +145,13 @@ public sealed class ThreadsPublishingService(IAppRepository repository, IThreads
         finally { gate.Release(); }
     }
 
-    private ThreadsOperation Verified(ThreadsOperation item, ThreadsPostResult post) => item with
+    private PublishingOperation Verified(PublishingOperation item, ThreadsPostResult post) => item with
     {
         Status = PublishingStatus.Published, PostId = post.Id, Permalink = post.Permalink,
         PublishedUtc = post.PublishedUtc ?? clock.GetUtcNow(), Error = null
     };
 
-    private async Task<ThreadsOperation> FinishAsync(ThreadsOperation item)
+    private async Task<PublishingOperation> FinishAsync(PublishingOperation item)
     {
         item = item with { LastAttemptUtc = clock.GetUtcNow() };
         await journal.SaveAsync(item);

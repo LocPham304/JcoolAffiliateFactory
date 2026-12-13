@@ -84,6 +84,7 @@
                     <TextBlock Text="ĐÁNH GIÁ D03" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,18,0" />
                     <StackPanel>
                         <TextBlock Text="{Binding ScoringCaption}" TextWrapping="Wrap" FontSize="12" />
+                        <TextBlock Text="{Binding FacebookCaption}" Foreground="#85DCC3" TextWrapping="Wrap" FontSize="12" Margin="0,5,0,0"/>
                         <TextBlock Text="{Binding ThreadsCaption}" Foreground="#ADB5FF" TextWrapping="Wrap" FontSize="12" Margin="0,5,0,0"/>
                     </StackPanel>
                 </DockPanel>

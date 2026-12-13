@@ -18,7 +18,9 @@
         <Border Grid.Row="0" Padding="12,10" Margin="0,0,0,12">
             <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
-                    <Style.Triggers><DataTrigger Binding="{Binding ActiveTabIndex}" Value="2"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                    <Style.Triggers><DataTrigger Binding="{Binding ActiveTabIndex}" Value="2"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        <DataTrigger Binding="{Binding ActiveTabIndex}" Value="3"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
                 </Style>
             </Border.Style>
             <Grid>
@@ -460,6 +462,9 @@
             </TabItem>
             <TabItem Header="Đăng Threads">
                 <views:ThreadsPublisherView DataContext="{Binding Publisher}"/>
+            </TabItem>
+            <TabItem Header="Facebook Pages">
+                <views:FacebookPublisherView DataContext="{Binding FacebookPublisher}"/>
             </TabItem>
         </TabControl>
     </Grid>

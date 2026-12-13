@@ -12,6 +12,8 @@ namespace AffiliateFactory.Desktop.ViewModels;
 public sealed class DashboardViewModel : PageViewModelBase
 {
     private readonly ThreadsPublishingService publisher;
+    private readonly FacebookPublishingService facebook;
+    public string FacebookCaption { get; private set; } = "";
     private readonly AccountManagerService accounts;
     public string ThreadsCaption { get; private set; } = "";
     private readonly AppBootstrapService bootstrapService;
@@ -49,6 +51,7 @@ public sealed class DashboardViewModel : PageViewModelBase
 
     public DashboardViewModel(
         ThreadsPublishingService publisher,
+        FacebookPublishingService facebook,
         AppBootstrapService bootstrapService,
         IAppRepository repository,
         ProductService productService,
@@ -65,6 +68,8 @@ public sealed class DashboardViewModel : PageViewModelBase
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Dashboard))
     {
         this.publisher = publisher;
+        this.facebook = facebook;
+        facebook.Changed += () => _ = RefreshAsync();
         accounts = accountManagerService;
         publisher.Changed += () => _ = RefreshAsync();
         this.bootstrapService = bootstrapService;
@@ -161,7 +166,15 @@ public sealed class DashboardViewModel : PageViewModelBase
         ScoringCaption = $"{scores.Scored} đã chấm   ·   {scores.High} ưu tiên cao   ·   {scores.Missing} thiếu dữ liệu   ·   {scores.Stale} cần tính lại   ·   {scores.Blocked} bị chặn   ·   {scores.AiRuns - scores.Hits} kết quả AI + {scores.Hits} cache";
         OnPropertyChanged(nameof(ScoringCaption));
         var history = await publisher.HistoryAsync(ct);
-        var account = (await accounts.GetAllAccountsAsync(ct)).Single(a => a.Platform == PlatformType.Threads);
+        var all = await accounts.GetAllAccountsAsync(ct);
+        var account = all.Single(a => a.Platform == PlatformType.Threads);
+        var fb = all.Single(a => a.Platform == PlatformType.Facebook);
+        var posts = await facebook.HistoryAsync(ct);
+        FacebookCaption = $"Facebook   ·   {(fb.Status == ConnectionStatus.Connected ? 1 : 0)} Trang kết nối   ·   " +
+            $"{ProviderCardViewModel.FormatStatus(fb.Status)}   ·   {posts.Count(x => x.Status == PublishingStatus.Published)} đã đăng   ·   " +
+            $"{posts.Count(x => x.Status is PublishingStatus.Failed or PublishingStatus.PermissionRequired or PublishingStatus.Blocked)} thất bại   ·   " +
+            $"{posts.Count(x => x.Status is PublishingStatus.OutcomeUnknown or PublishingStatus.Publishing)} chờ đối soát";
+        OnPropertyChanged(nameof(FacebookCaption));
         var connected = account.Status == ConnectionStatus.Connected;
         var ready = (await publisher.SourcesAsync(ct)).Where(x => x.Draft != null).Select(x => x.Review(x.Body))
             .Count(p => p.Errors.Length == 0 && !history.Any(i => i.AccountId == account.ExternalAccountId &&

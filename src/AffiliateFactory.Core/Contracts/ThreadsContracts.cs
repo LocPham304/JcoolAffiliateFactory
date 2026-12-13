@@ -27,10 +27,11 @@ public interface IThreadsGateway
     Task RefreshAsync(string expectedId, string? serverToken, CancellationToken ct);
 }
 
-public sealed record ThreadsOperation(string Id, string AccountId, string? DraftId, string Digest,
+public sealed record PublishingOperation(string Id, string AccountId, string? DraftId, string Digest,
     PublishingStatus Status, DateTimeOffset CreatedUtc, DateTimeOffset LastAttemptUtc,
     string? ContainerId = null, string? PostId = null, string? Permalink = null,
-    DateTimeOffset? PublishedUtc = null, string? Error = null)
+    DateTimeOffset? PublishedUtc = null, string? Error = null, string? PostKind = null, string? PhotoHash = null, string? Destination = null,
+    string? MessageHash = null)
 {
     public string StatusLabel => Status switch
     {
@@ -43,9 +44,12 @@ public sealed record ThreadsOperation(string Id, string AccountId, string? Draft
     };
 }
 
-public interface IThreadsJournal
+public interface IThreadsJournal : IPublishingJournal { }
+public interface IFacebookJournal : IPublishingJournal { }
+
+public interface IPublishingJournal
 {
-    Task ReserveAsync(ThreadsOperation item, string key, CancellationToken ct);
-    Task SaveAsync(ThreadsOperation item);
-    Task<IReadOnlyList<ThreadsOperation>> ReadAsync(CancellationToken ct);
+    Task ReserveAsync(PublishingOperation item, string key, CancellationToken ct);
+    Task SaveAsync(PublishingOperation item);
+    Task<IReadOnlyList<PublishingOperation>> ReadAsync(CancellationToken ct);
 }

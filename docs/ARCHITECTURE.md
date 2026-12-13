@@ -18,7 +18,7 @@ JcoolAffiliateFactory/
 ├── src/
 │   ├── AffiliateFactory.Core/           # Thực thể miền, enum trạng thái, hợp đồng, kiểm tra hợp lệ (không phụ thuộc tầng ngoài)
 │   ├── AffiliateFactory.Application/    # AiEngine, AIContentService, PromptTemplateLibrary, ProductHunterService, AccountManagerService, ProductService, AffiliateLinkService, PublishingService, DraftReviewService, AppBootstrapService
-│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–006), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
+│   ├── AffiliateFactory.Infrastructure/ # SQLite + Dapper + migration (001–007), DPAPI, GeminiProvider, ManualAffiliateProvider, ProductDiscoveryProviders (URL/Clipboard/CSV + API stubs), Threads/Facebook clients, Serilog
 │   ├── AffiliateFactory.Worker/         # BackgroundExecutionService (IWorkerCoordinator), hủy bằng CancellationToken, cô lập lỗi
 │   └── AffiliateFactory.Desktop/        # WPF views, ViewModels, MVVM nhẹ, NavigationService, DI composition root, xử lý ngoại lệ toàn cục
 ├── tests/
@@ -76,3 +76,11 @@ Chiều phụ thuộc một chiều (không vòng lặp):
 - D02 kiểm tra hosts, chỉ chấp nhận kết quả phân giải 127.0.0.1, tình trạng cổng, SAN, thời hạn, khóa riêng và CA riêng đã nằm trong kho tin cậy của người dùng. Kiểm tra ngoại tuyến cho chứng chỉ mkcert không có CRL được giới hạn vào chuỗi hai chứng chỉ với đúng gốc đó. Không sửa chính sách xác minh TLS của trình duyệt hoặc HTTP client. Chứng chỉ máy chủ được nạp qua khóa tạm của Schannel, không ghi PFX vào dự án.
 - Khi bấm Kết nối Threads, tạo phiên một lần, bind độc quyền IPv4 loopback cổng 8000 trước khi mở trình duyệt. Tối đa bốn kết nối TLS đồng thời, 5 giây mỗi kết nối, tối đa 16 KiB header và 8 KiB request target. Chỉ nhận HTTP/1.1 GET, một Host đúng gồm cổng và đường dẫn /callback. Sai state hoặc request không hợp lệ trả lỗi cố định. Khi có phản hồi đúng, từ chối cấp quyền, hủy hoặc hết phiên, đóng listener và giải phóng cổng. Trang HTML tiếng Việt không có tài nguyên ngoài, cấm cache và referrer.
 - Chỉ đổi mã qua adapter sau khi xác minh URI và state lại. Không dùng lại state khi người vận hành hủy. Nâng cao giữ quy trình thủ công T09. Không đăng nhập tự động, không ghi bí mật vào AppSettings hoặc đính kèm callback trong log. Cấu hình máy và thao tác tin cậy tách khỏi ứng dụng. Xem [hướng dẫn](THREADS-SETUP.md).
+
+## 8. T10 · Facebook Pages
+
+- D02 dùng AccountManagerService và FacebookClient. Luồng Web OAuth dùng phiên một lần 10 phút, state 256 bit và đường dẫn riêng `/facebook/callback`. Chỉ mở phiên sau xác nhận đăng ký URI của Facebook Login. Tái sử dụng kiểm tra HTTPS, chứng chỉ và listener của T09.1. Không thay đổi hosts, trust store, cấu hình Threads hay gọi API khi khởi động.
+- Người dùng chọn một Trang có tác vụ tạo nội dung. Ba quyền được kiểm tra qua User Token chỉ trong bộ nhớ. Đối chiếu lại ID qua Page Token trước khi lưu ID đã xác minh kèm phiên trong DPAPI. Sau khởi động lại, chỉ còn Page Token. D02 đọc lại danh tính khi kiểm tra thủ công. Không tải avatar khi mở app.
+- [FacebookPublishingService](../src/AffiliateFactory.Application/Services/FacebookPublishingService.cs) cấp lượt duyệt một lần cho đúng Trang, loại bài, nội dung, URL hoặc SHA-256 ảnh. D06 hủy duyệt khi chỉnh sửa và dùng hộp xác nhận chung. Kiểm tra lại bản nguồn và quyền trước gửi. Tệp xác minh và tệp gửi dùng chung mảng byte của lần kiểm tra cuối. FacebookPhotoReader dùng bộ giải mã WPF của Windows, không thêm NuGet.
+- [FacebookGateway](../src/AffiliateFactory.Infrastructure/Providers/FacebookGateway.cs) giữ phiên riêng theo Trang. Gửi văn bản hoặc liên kết qua feed, gửi ảnh multipart qua photos. Tách biệt giao thức container của Threads. Đường ISocialPublisher cũ không được phép gửi ngoài quy trình duyệt.
+- SqlitePublishingJournal dùng chung thao tác giữ chỗ, cập nhật và đọc lịch sử, ràng buộc Channel khi đọc và ghi. D01 hiển thị chỉ số của từng kênh. D06 đối soát chỉ đọc, không có scheduler. Xem [nghiệm thu và giới hạn](T10-REPORT.md).

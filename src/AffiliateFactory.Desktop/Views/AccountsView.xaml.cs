@@ -48,6 +48,14 @@ public partial class AccountsView : UserControl
         catch { MessageBox.Show("Mở Threads → Tài khoản → Quyền trên trang web để thu hồi."); }
     }
 
+    private async void OnFacebookLogin(object sender, RoutedEventArgs e)
+    {
+        var secret = FacebookSecret.Password;
+        FacebookSecret.Clear();
+        if (DataContext is AccountsViewModel vm && FacebookValidated.IsChecked == true)
+            await vm.ConnectFacebookAsync(secret);
+    }
+
     private async void OnDiscoverFacebookPagesClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not AccountsViewModel vm) return;

@@ -326,6 +326,13 @@ public sealed class SqliteDatabaseInitializer(SqliteConnectionFactory connection
             ALTER TABLE PublishingReceipts ADD COLUMN PublishedUtc TEXT;
             ALTER TABLE PublishingReceipts ADD COLUMN SafeError TEXT;
             CREATE INDEX IX_ThreadsHistory ON PublishingReceipts(Channel, IsDryRun, AttemptedUtc DESC);
+            """),
+        new("007", "FacebookPublisher",
+            """
+            ALTER TABLE PublishingReceipts ADD COLUMN PostKind TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN PhotoHash TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN Destination TEXT;
+            ALTER TABLE PublishingReceipts ADD COLUMN MessageHash TEXT;
             """)
     ];
 

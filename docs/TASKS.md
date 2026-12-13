@@ -12,8 +12,8 @@
 | T07 | Product Hunter & Discovery Pipeline (`v0.7.0-t07`): `IProductDiscoveryProvider` (URL thủ công, Clipboard, CSV UTF-8 BOM + 3 điểm mở rộng API sàn chưa cấp quyền), `Migration 004`, phát hiện trùng lặp lô/ứng viên/D03, biên tập metadata, đưa hàng loạt nguyên tử vào D03, đồng bộ tức thời D06/D01, kiểm tra hiệu năng 1.000 dòng | Hoàn thành ([báo cáo T07](T07-REPORT.md)). |
 | T08 | Product Scoring & AI Product Evaluation · `v0.8.0-t08` · D03, D01, D06, migration 005 | Hoàn thành ([báo cáo T08](T08-REPORT.md)). |
 | T09 | Threads Publisher · `v0.9.0-t09` · D02, D06, D01, migration 006 | [Triển khai và QA giả lập](T09-REPORT.md). Đã nghiệm thu OAuth và một bài thật tại [T09.1](T09.1-REPORT.md). |
-| T09.1 | HTTPS callback cục bộ cho Threads · D02, D06, D01 · `v0.9.1-t09.1` | [Hoàn thành nghiệm thu thật](T09.1-REPORT.md) ngày 13/12/2026. Phiên DPAPI còn hiệu lực sau khởi động lại, một bài đã xác minh, hạn mức 1/250. **Dừng ở T09.1.** |
-| T10 | Facebook Publisher | Chờ phê duyệt riêng |
+| T09.1 | HTTPS callback cục bộ cho Threads · D02, D06, D01 · `v0.9.1-t09.1` | [Hoàn thành nghiệm thu thật](T09.1-REPORT.md) ngày 13/12/2026. Phiên DPAPI còn hiệu lực sau khởi động lại, một bài đã xác minh, hạn mức 1/250. |
+| T10 | Facebook Pages Publisher · `v0.10.0-t10` · D02, D06, D01, migration 007 | [Đã triển khai và kiểm thử cục bộ](T10-REPORT.md). Chờ Trang, xác minh OAuth và duyệt riêng một bài thử. **Dừng tại T10.** |
 | T11 | Opportunity & Reply Engine | Chưa bắt đầu |
 | T12 | Campaign Automation | Chưa bắt đầu |
 
@@ -22,3 +22,5 @@
 1. Thu hồi khóa Gemini cũ đã từng xuất hiện trước T00 tại Google AI Studio (nếu còn hoạt động).
 2. Xác nhận với `vyto.muasam.pro` quyền quảng bá công khai, hoa hồng từ đơn bên thứ ba và khả năng API/tự động hóa.
 3. Phiên Threads đã thử là phiên có thời hạn. Khi hết hạn, [cấp quyền lại trong D02](THREADS-SETUP.md). Gia hạn phiên dài chưa được kiểm thử thật.
+4. Tự đồng bộ hạn mức Threads sau khi đăng. Hiện kiểm tra lại tại D02 và chọn **Làm mới**.
+5. [Tạo Trang thử và cấu hình Facebook Login](FACEBOOK-SETUP.md), kiểm tra URI Web OAuth, quyền, phiên sau khởi động lại và một bài văn bản đã duyệt. Ảnh và liên kết chỉ kiểm thử giả lập.

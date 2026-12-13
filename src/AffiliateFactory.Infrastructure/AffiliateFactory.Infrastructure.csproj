@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
     <ProjectReference Include="..\AffiliateFactory.Core\AffiliateFactory.Core.csproj" />
     <ProjectReference Include="..\AffiliateFactory.Application\AffiliateFactory.Application.csproj" />
     <PackageReference Include="Dapper" Version="2.1.89" />

@@ -357,7 +357,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Facebook Pages · Meta Graph API v27.0 (Chỉ Page được quản lý)" FontSize="15" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding FacebookAccountSummary}" FontSize="12" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding FacebookAccountSummary}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource PrimaryAccentBrush}" Margin="0,2,0,0" />
                             <TextBlock Text="{Binding FacebookLastVerifiedText}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
                         </StackPanel>
                         <Border Grid.Column="1" CornerRadius="4" Padding="9,4" VerticalAlignment="Top"
@@ -367,53 +367,45 @@
                         </Border>
                     </Grid>
 
-                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="PHẠM VI HỖ TRỢ &amp; HƯỚNG DẪN THIẾT LẬP" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,4" />
-                            <TextBlock Text="Cấp quyền pages_show_list, pages_read_engagement, pages_manage_posts cho tài khoản quản trị Page thử có tác vụ CREATE_CONTENT trên Meta Graph API Explorer. Trang cá nhân và Group bất kỳ là UNSUPPORTED. User Token chỉ dùng trong bộ nhớ để khám phá Page và không bao giờ lưu xuống ổ đĩa."
-                                       Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
-                        </StackPanel>
-                    </Border>
-
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="User Access Token ngắn hạn từ Meta OAuth / Graph API Explorer (ẩn, không lưu)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <PasswordBox x:Name="FacebookUserTokenBox" />
-                        </StackPanel>
-                        <Button Grid.Column="2" Content="Khám phá Page &amp; Quyền" Style="{StaticResource SecondaryButtonStyle}"
-                                VerticalAlignment="Bottom" Click="OnDiscoverFacebookPagesClick" />
-                    </Grid>
-
-                    <TextBlock Text="{Binding FacebookPermissionsSummary}" Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" Margin="0,0,0,10" />
-
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Facebook Page được ủy quyền" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <ComboBox ItemsSource="{Binding DiscoveredFacebookPages}" SelectedItem="{Binding SelectedFacebookPage}" DisplayMemberPath="Name" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Hạn token (phút ≤ 60)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <TextBox Text="{Binding FacebookTokenMinutesText, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                        <Button Grid.Column="4" Content="Lưu Page Token" Style="{StaticResource PrimaryButtonStyle}"
-                                VerticalAlignment="Bottom" Command="{Binding ConnectFacebookPageCommand}" />
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Kiểm tra kết nối Page" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyFacebookCommand}" Margin="0,0,8,0" />
-                        <Button Content="Ngắt kết nối &amp; Thu hồi" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectFacebookCommand}" />
+                    <StackPanel IsEnabled="{Binding CanStart}">
+                        <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,7" Margin="0,0,0,8">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Kiểm tra máy" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CheckLocalCommand}"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding LocalChecks}" Foreground="#85DCC3" FontSize="12"/>
+                                    <TextBlock Text="{Binding LocalHint}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0"><TextBlock Text="Facebook App ID"/><TextBox Text="{Binding FacebookAppId,UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="App Secret · không lưu"/><PasswordBox x:Name="FacebookSecret"/></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Config ID · nếu dùng Business"/><TextBox Text="{Binding FacebookConfig,UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        </Grid>
+                        <DockPanel Margin="0,8,0,5">
+                            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Content="Kết nối Facebook" Click="OnFacebookLogin" IsEnabled="{Binding IsChecked,ElementName=FacebookValidated}"/>
+                            <TextBox Text="{Binding FacebookRedirect,Mode=OneWay}" IsReadOnly="True"/>
+                        </DockPanel>
+                        <CheckBox x:Name="FacebookValidated" Content="Meta đã chấp nhận đúng URI trên trong Facebook Web OAuth."/>
+                        <TextBlock Text="{Binding FacebookPermissionsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#ADB5FF" Margin="0,10,0,5"/>
+                        <DockPanel>
+                            <Image DockPanel.Dock="Left" Source="{Binding Avatar}" Width="34" Height="34" Margin="0,0,6,0"/>
+                            <Button DockPanel.Dock="Right" Content="Lưu Trang" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ConnectFacebookPageCommand}" Margin="8,0,0,0"/>
+                            <ComboBox ItemsSource="{Binding DiscoveredFacebookPages}" SelectedItem="{Binding SelectedFacebookPage}" DisplayMemberPath="Label" ToolTip="Chọn Trang được quản lý có quyền CREATE_CONTENT"/>
+                        </DockPanel>
+                        <WrapPanel Margin="0,9,0,6">
+                            <Button Content="Kiểm tra kết nối Page" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyFacebookCommand}" Margin="0,0,8,0"/>
+                            <Button Content="Ngắt kết nối &amp; Thu hồi" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectFacebookCommand}"/>
+                        </WrapPanel>
+                        <Expander Header="Nâng cao · Graph API Explorer của chính ứng dụng">
+                            <DockPanel Margin="0,6,0,0">
+                                <Button DockPanel.Dock="Right" Content="Khám phá Trang" Style="{StaticResource SecondaryButtonStyle}" Click="OnDiscoverFacebookPagesClick"/>
+                                <TextBox DockPanel.Dock="Right" Width="60" Margin="8,0" Text="{Binding FacebookTokenMinutesText}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Phút còn lại" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                <PasswordBox x:Name="FacebookUserTokenBox" ToolTip="User Token tạm, không lưu"/>
+                            </DockPanel>
+                        </Expander>
                     </StackPanel>
                 </StackPanel>
             </Border>

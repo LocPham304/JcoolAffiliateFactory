@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu · SQLite + Dapper
 
-**Phiên bản schema:** `006_ThreadsPublisher` · **Ngày cập nhật:** 13/12/2026
+**Phiên bản schema:** `007_FacebookPublisher` · **Ngày cập nhật:** 13/12/2026
 
 ## 1. Quyết định kiến trúc đã phê duyệt
 
@@ -30,6 +30,7 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 | `004` | `ProductDiscovery` | Tạo 2 bảng `DiscoveryBatches` và `ProductCandidates` cùng 6 chỉ mục (`IX_DiscoveryBatches_CreatedUtc`, `IX_ProductCandidates_Key`, `IX_ProductCandidates_Status`, `IX_ProductCandidates_Marketplace`, `IX_ProductCandidates_SourceProvider`, `IX_ProductCandidates_OriginalUrl`) phục vụ Product Hunter, lưu vết nguồn gốc, phát hiện trùng lặp và đưa hàng loạt vào `Products` trong 1 transaction nguyên tử. Nâng cấp không phá hủy dữ liệu T04–T06 hiện có. |
 | `005` | `ProductScoring` | Thêm hồ sơ v1, lịch sử chấm và đánh giá cho cả kho lẫn Hunter trong một transaction. |
 | `006` | `ThreadsPublisher` | Mở rộng PublishingReceipts bằng 5 cột TEXT nullable và chỉ mục IX_ThreadsHistory(Channel, IsDryRun, AttemptedUtc DESC). Chạy cùng bản ghi phiên bản trong transaction. |
+| `007` | `FacebookPublisher` | Thêm bốn cột TEXT nullable vào PublishingReceipts trong transaction. Giữ lịch sử và khóa chống trùng cũ. |
 
 ### Lưu điểm và truy nguyên
 
@@ -60,3 +61,10 @@ Mỗi migration chưa chạy được thực thi trọn vẹn trong một `Sqlit
 - Cột mới gồm `FinalHash` (SHA-256 trên UTF-8 của đúng bản cuối), `ContainerId`, `Permalink`, `PublishedUtc` (thời gian Meta hoặc thời điểm xác minh khi thiếu timestamp) và `SafeError` (thông báo cố định). Dữ liệu cũ có FinalHash NULL, không lẫn vào lịch sử T09. Không lưu lại toàn văn bản sửa tạm, mã OAuth, token hay phản hồi HTTP thô.
 - Ràng buộc UNIQUE trên `DeduplicationKey` giữ chỗ trước khi tạo container. `Publishing`, `OutcomeUnknown` và `Published` giữ khóa. `Failed`, `PermissionRequired` và `Blocked` chuyển khóa thành `failed:<Id>` khi biết chưa công bố, để có thể duyệt lại. ActivityLogs lưu kết quả và mã tương quan. Xem [quy trình đối soát](THREADS-SETUP.md).
 - Tách phiên DPAPI khỏi SQLite. Thêm thời điểm bắt đầu phiên dài tùy chọn vào SocialGrant. Các phiên cũ không có trường này tiếp tục dùng đến khi hết hạn.
+
+## Biên nhận Facebook Pages T10
+
+- `Channel=Facebook`, `IsDryRun=0`, `TargetId` là ID Trang, `ContentDraftId` tham chiếu bản nháp nếu có. Bài soạn tay dùng ID biên nhận và băm nội dung làm tham chiếu. `PostKind` là Text, Photo hoặc Link. `FinalHash` bao gồm đích, loại, văn bản, URL và băm ảnh nếu có. `MessageHash` là SHA-256 văn bản UTF-8 để đối chiếu khi đọc lại.
+- `PhotoHash` chứa SHA-256 của byte ảnh đã duyệt. `Destination` lưu chính xác URL đã duyệt cho Link. Không lưu đường dẫn ảnh, ảnh, toàn văn bài hoặc bí mật OAuth trong biên nhận.
+- Giữ chỗ trong một lệnh INSERT có điều kiện. Không cho đăng mới khi cùng Trang còn lượt chưa rõ. `Publishing` dang dở và `OutcomeUnknown` phải đối soát. `Published` chỉ sau khi đọc lại đúng Trang và nội dung. Lỗi rõ ràng giải phóng khóa nội dung, vẫn giữ biên nhận. Không có hàng đợi gửi lại.
+- `Accounts` giữ thông tin hiển thị Trang. `AppSettings` giữ Facebook App ID và tác vụ Page. DPAPI thêm VerifiedPageId để ràng buộc phiên với Trang. Phiên Facebook cũ thiếu trường này cần chọn lại Trang. Không sửa dữ liệu phiên Threads.

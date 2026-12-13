@@ -43,7 +43,7 @@ public sealed class ThreadsPublishingTests : IDisposable
         Assert.Null(Accounts.ThreadsQuota);
     }
 
-    private async Task<ThreadsOperation> Publish(CancellationToken ct = default) =>
+    private async Task<PublishingOperation> Publish(CancellationToken ct = default) =>
         await Publisher.PublishConfirmedAsync(await Publisher.ApproveAsync("777", Neutral, ct), (_, _) => { }, ct);
 
     [Fact]

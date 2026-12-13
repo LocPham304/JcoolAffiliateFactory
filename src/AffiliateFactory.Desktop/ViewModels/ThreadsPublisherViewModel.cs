@@ -19,7 +19,7 @@ public sealed class ThreadsPublisherViewModel : ObservableObject
     private string body = "";
     private AccountOverview? account;
     private ThreadsSource? source;
-    private ThreadsOperation? selected;
+    private PublishingOperation? selected;
     private bool historyMode;
 
     public ThreadsPublisherViewModel(ThreadsPublishingService service, AccountManagerService accounts,
@@ -71,8 +71,8 @@ public sealed class ThreadsPublisherViewModel : ObservableObject
     public AsyncRelayCommand Reconcile { get; }
     public IReadOnlyList<ThreadsSource> Sources { get; private set; } = [];
     public IReadOnlyList<AccountOverview> Accounts { get; private set; } = [];
-    public IReadOnlyList<ThreadsOperation> History { get; private set; } = [];
-    public ThreadsOperation? Selected { get => selected; set { if (SetProperty(ref selected, value)) Update(); } }
+    public IReadOnlyList<PublishingOperation> History { get; private set; } = [];
+    public PublishingOperation? Selected { get => selected; set { if (SetProperty(ref selected, value)) Update(); } }
     public AccountOverview? Account { get => account; set { if (SetProperty(ref account, value)) Invalidate(); } }
     public ThreadsSource? Source
     {
@@ -149,7 +149,7 @@ public sealed class ThreadsPublisherViewModel : ObservableObject
             });
     }
 
-    private async Task ResultAsync(ThreadsOperation item)
+    private async Task ResultAsync(PublishingOperation item)
     {
         Accounts = (await accounts.GetAllAccountsAsync()).Where(a => a.Platform == PlatformType.Threads).ToArray();
         OnPropertyChanged(nameof(Accounts));

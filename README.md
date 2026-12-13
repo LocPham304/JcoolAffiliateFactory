@@ -1,6 +1,10 @@
 # Jcool Affiliate Factory
 
-Ứng dụng Windows x64 cho một người vận hành, **v0.9.1-t09.1**. D02 nhận callback Threads qua HTTPS cục bộ. [Hướng dẫn thiết lập](docs/THREADS-SETUP.md) · [Báo cáo T09.1](docs/T09.1-REPORT.md) · [Đăng bài T09](docs/T09-REPORT.md).
+Ứng dụng Windows x64 cho một người vận hành, **v0.10.0-t10**. [Cấu hình Facebook Pages](docs/FACEBOOK-SETUP.md) · [Kết quả kiểm thử T10](docs/T10-REPORT.md).
+
+D02 kết nối một Trang do người dùng quản lý. D06 → Facebook Pages cho phép soạn văn bản, chọn một ảnh cục bộ hoặc liên kết đủ điều kiện từ D04. Mỗi bài cần duyệt bản cuối rồi xác nhận đăng riêng. D01 tổng hợp từ SQLite. Đã kiểm thử bằng Graph API giả lập, chờ Trang để nghiệm thu thật. Muasam.pro vẫn bị chặn quảng bá.
+
+D02 nhận callback Threads qua HTTPS cục bộ. [Hướng dẫn thiết lập](docs/THREADS-SETUP.md) · [Báo cáo T09.1](docs/T09.1-REPORT.md) · [Đăng bài T09](docs/T09-REPORT.md).
 
 Đăng ký `https://threads-sample.meta:8000/callback` trong Meta → Threads. Sau khi thiết lập hosts và chứng chỉ, vào D02 → Threads → Kiểm tra máy, nhập thông tin Threads và chọn **Kết nối Threads**. Chỉ cấp quyền trong trình duyệt của bạn. Kiểm tra quyền đăng riêng. D06 → Đăng Threads yêu cầu duyệt và xác nhận từng bài. Không tự đăng khi đăng nhập hoặc mở ứng dụng.
 

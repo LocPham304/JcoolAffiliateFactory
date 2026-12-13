@@ -123,7 +123,11 @@ public sealed record DiscoveredFacebookPage(
     string Name,
     string AccessToken,
     IReadOnlyList<string> Tasks,
-    bool CanCreateContent);
+    bool CanCreateContent)
+{
+    public string Label => $"{Name} · {Id} · {(CanCreateContent ? "CREATE_CONTENT" : "Thiếu quyền")}";
+    public override string ToString() => Label;
+}
 
 public sealed record FacebookPermissionStatus(string Permission, string Status);
 
@@ -133,6 +137,7 @@ public sealed class SocialGrant
 {
     public string Token { get; set; } = "";
     public DateTimeOffset ExpiresUtc { get; set; }
+    public string? VerifiedPageId { get; set; }
     public DateTimeOffset? LongLivedSinceUtc { get; set; }
 }
 
@@ -182,7 +187,7 @@ public interface IThreadsAccountAdapter : ISocialPublisher
     Task<RevocationResult> DisconnectAsync(CancellationToken ct);
 }
 
-public interface IFacebookAccountAdapter : ISocialPublisher
+public interface IFacebookAccountAdapter : ISocialPublisher, IFacebookGateway
 {
     Task<IReadOnlyList<DiscoveredFacebookPage>> DiscoverPagesAsync(string userToken, CancellationToken ct);
     Task<IReadOnlyList<FacebookPermissionStatus>> InspectPermissionsAsync(string token, CancellationToken ct);

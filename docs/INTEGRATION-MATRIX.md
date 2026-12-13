@@ -1,6 +1,6 @@
-# Ma trận tích hợp · T09.1
+# Ma trận tích hợp · T10
 
-Ngày cập nhật 13/12/2026. Xem [báo cáo T09.1](T09.1-REPORT.md), [báo cáo T09](T09-REPORT.md) và [báo cáo T08](T08-REPORT.md). Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
+Ngày cập nhật 13/12/2026. Xem [báo cáo T10](T10-REPORT.md), [báo cáo T09.1](T09.1-REPORT.md), [báo cáo T09](T09-REPORT.md) và [báo cáo T08](T08-REPORT.md). Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
 
 ## Google Gemini & Bảo mật thông tin xác thực
 
@@ -47,10 +47,12 @@ Ngày cập nhật 13/12/2026. Xem [báo cáo T09.1](T09.1-REPORT.md), [báo cá
 
 | Thao tác | Trạng thái | Căn cứ và giới hạn |
 |---|---|---|
-| Adapter khám phá `/me/accounts`, kiểm tra `/me/permissions`, kiểm tra `CREATE_CONTENT`, lưu riêng Page Access Token vào DPAPI, ngắt kết nối + thu hồi `DELETE /me/permissions` & giao thức đăng `/feed` | VERIFIED | T01 §9, T04 §4 (`FacebookClient`, `AccountManagerTests` — kiểm thử HTTP giả lập + DPAPI thật). Tuyệt đối không lưu User Token. |
-| OAuth thật, khám phá & kết nối Page thử trên `D02` | REQUIRES PERMISSION | Chưa có Meta App, quyền `pages_show_list`, `pages_read_engagement`, `pages_manage_posts` và Page thử có tác vụ `CREATE_CONTENT`. |
-| Đăng bài thật lên Facebook Page | BLOCKED | T04 không bật đăng bài; cần hoàn tất OAuth thật và quy trình duyệt ở giai đoạn sau. |
-| Lên lịch bài đăng Page & Insights | SUPPORTED BUT NOT TESTED | Tài liệu Graph API hỗ trợ; ngoài phạm vi T04. |
+| Web OAuth, danh tính, danh sách Trang, quyền và lưu phiên | VERIFIED · giả lập | [T10](T10-REPORT.md). HTTP và callback Facebook giả lập, DPAPI và SQLite thật trên kho QA riêng. Chỉ lưu Page Token. |
+| Facebook Login thật, callback, chọn Trang và kiểm tra sau khởi động lại | REQUIRES PERMISSION | Đã có Meta App, chưa có Trang thử. [Đăng ký URI trên Facebook Login](FACEBOOK-SETUP.md), kiểm tra tác vụ và ba quyền. |
+| Đăng văn bản, một ảnh hoặc liên kết, lịch sử D06 và D01 | VERIFIED · giả lập | Kiểm thử HTTP, xác nhận, SHA-256 ảnh, URL nguyên văn, giữ chỗ, xử lý lỗi và đối soát. |
+| Đăng bài thật | BLOCKED | Chờ xác minh Trang và duyệt riêng đúng một bài trung tính. Chưa có ID hoặc permalink thật. Ảnh và link cần phê duyệt riêng. Muasam.pro bị chặn. |
+| Thu hồi quyền ứng dụng | VERIFIED · giả lập | DELETE bằng User Token khi còn phiên. Nếu không xác nhận được, gỡ thủ công trong cài đặt Facebook. |
+| Lên lịch bài đăng Page & Insights | SUPPORTED BUT NOT TESTED | Tài liệu Graph API hỗ trợ; ngoài phạm vi T10. |
 | Đọc bình luận và trả lời thay mặt Page quản lý | REQUIRES PERMISSION | Cần `pages_read_user_content`, `pages_manage_engagement` và duyệt từng phản hồi. |
 | Trang cá nhân, Group bất kỳ, quét feed trái phép, bình luận hàng loạt | UNSUPPORTED | Không được Pages API hỗ trợ và bị cấm. |
 

@@ -1,0 +1,92 @@
+<UserControl x:Class="AffiliateFactory.Desktop.Views.FacebookPublisherView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="clr-namespace:AffiliateFactory.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="Show"/>
+        <conv:BoolToVisibilityConverter x:Key="Hide" Invert="True"/>
+    </UserControl.Resources>
+    <Grid Margin="0,10,0,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Content="{Binding ToggleLabel}" Command="{Binding Toggle}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="Tải lại" Command="{Binding Reload}" Style="{StaticResource SecondaryButtonStyle}" ToolTip="Bỏ chỉnh sửa và tải lại dữ liệu"/>
+            <TextBlock Text="Facebook Pages" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock Text="Đăng thủ công" Margin="12,0" Style="{StaticResource MutedCaptionStyle}" VerticalAlignment="Center"/>
+        </DockPanel>
+        <Grid Grid.Row="1" Visibility="{Binding ShowHistory,Converter={StaticResource Hide}}">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.12*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource CardBorderStyle}" Padding="14,10" IsEnabled="{Binding Idle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Command="{Binding Connect}" Content="Chọn Trang · D02" Style="{StaticResource SecondaryButtonStyle}"/>
+                            <TextBlock Text="{Binding Target}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Target}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </DockPanel>
+                        <TextBlock Text="Nguồn nội dung" Style="{StaticResource MutedCaptionStyle}" Margin="0,8,0,4"/>
+                        <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" DisplayMemberPath="Label"/>
+                        <TextBlock Text="Loại bài đăng" Style="{StaticResource MutedCaptionStyle}" Margin="0,8,0,4"/>
+                        <ComboBox SelectedIndex="{Binding Kind}">
+                            <ComboBoxItem Content="Văn bản"/><ComboBoxItem Content="Một ảnh"/><ComboBoxItem Content="Liên kết"/>
+                        </ComboBox>
+                        <TextBox Text="{Binding Body,UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Height="78" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,10,0,8"/>
+                        <StackPanel Visibility="{Binding IsPhoto,Converter={StaticResource Show}}">
+                            <DockPanel>
+                                <Button Content="Chọn ảnh" Click="ChoosePhoto" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding PhotoLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Style="{StaticResource MutedCaptionStyle}"/>
+                            </DockPanel>
+                            <CheckBox IsChecked="{Binding Rights}" Margin="0,8,0,0" Content="Tôi có quyền sử dụng ảnh này."/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsLink,Converter={StaticResource Show}}">
+                            <TextBlock Text="Liên kết gốc từ D04" Margin="0,0,0,5"/>
+                            <ComboBox ItemsSource="{Binding Links}" SelectedItem="{Binding Link}" DisplayMemberPath="ConvertedUrl"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="14,10">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding Count}" DockPanel.Dock="Right" Foreground="#ADB5FF"/>
+                        <TextBlock Text="Xem trước" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button Content="Kiểm tra và duyệt" Command="{Binding Approve}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0"/>
+                        <Button Content="Đăng bài" Command="{Binding Publish}" Style="{StaticResource PrimaryButtonStyle}"/>
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Review}" TextWrapping="Wrap" Margin="0,9,0,0" Foreground="#F7C977" FontSize="12"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Border Style="{StaticResource ElevatedCardStyle}" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Target}" TextWrapping="Wrap" Foreground="#ADB5FF" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding FinalText}" TextWrapping="Wrap" Margin="0,8,0,4"/>
+                                <TextBlock Text="{Binding Link.ConvertedUrl}" Foreground="#85DCC3" TextWrapping="Wrap" Visibility="{Binding IsLink,Converter={StaticResource Show}}"/>
+                                <Image Source="{Binding Picture}" MaxHeight="190" Stretch="Uniform" Visibility="{Binding IsPhoto,Converter={StaticResource Show}}"/>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="1" Visibility="{Binding ShowHistory,Converter={StaticResource Show}}">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
+            <DataGrid ItemsSource="{Binding History}" SelectedItem="{Binding Selected}" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Lần cuối" Binding="{Binding LastAttemptUtc.LocalDateTime,StringFormat=dd/MM HH:mm}" Width="100"/>
+                    <DataGridTextColumn Header="Loại" Binding="{Binding PostKind}" Width="65"/>
+                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusLabel}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Biên nhận Facebook" FontWeight="SemiBold" FontSize="15"/>
+                        <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Margin="0,12" LineHeight="20"/>
+                        <Button Command="{Binding Reconcile}" Content="Đối soát · chỉ đọc" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+        <TextBlock Grid.Row="2" Text="{Binding Message}" TextWrapping="Wrap" Foreground="#ADB5FF" Margin="0,8,0,0" FontSize="12"/>
+    </Grid>
+</UserControl>

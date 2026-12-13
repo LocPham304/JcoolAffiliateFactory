@@ -104,6 +104,8 @@ public sealed class AccountManagerService(
         var fbAcc = accounts.GetValueOrDefault(PlatformType.Facebook);
         var fbGrant = credentialStore.ReadGrant(SocialChannel.Facebook);
         var fbStatus = ResolveSocialStatus(fbAcc, fbGrant, now);
+        if (fbStatus == ConnectionStatus.Connected && (fbGrant?.VerifiedPageId == null || fbGrant.VerifiedPageId != fbAcc?.ExternalAccountId))
+            fbStatus = ConnectionStatus.PermissionRequired;
         var fbTasks = settings.GetValueOrDefault(AccountSettingKeys.FacebookPageTasks);
 
         return
@@ -152,7 +154,7 @@ public sealed class AccountManagerService(
             new AccountOverview(
                 PlatformType.Facebook,
                 FacebookAccountId,
-                fbAcc?.DisplayName ?? "Facebook Page (Chờ Meta App)",
+                fbAcc?.DisplayName ?? "Facebook Page (Chưa chọn Trang)",
                 fbAcc?.ExternalAccountId,
                 fbStatus,
                 fbGrant != null,
@@ -694,6 +696,19 @@ public sealed class AccountManagerService(
         return result;
     }
 
+    public Task<string?> FacebookAppIdAsync(CancellationToken ct) => repository.GetSettingAsync("facebook.app_id", ct);
+
+    public async Task<FacebookLoginResult> FacebookLoginAsync(string id, string config, string secret,
+        ILocalOAuthCallbackService callbacks, Action<string> open, CancellationToken ct)
+    {
+        var session = await facebookAdapter.LoginAsync(id, config, secret, callbacks, open, ct);
+        await repository.SetSettingAsync("facebook.app_id", id, clock.GetUtcNow(), ct);
+        await LogAsync("FACEBOOK_OAUTH_OK", "Information", "Accounts", "Đã xác minh người dùng Facebook.", "OK", ct);
+        return session;
+    }
+
+    public Task<byte[]?> FacebookPictureAsync(CancellationToken ct) => facebookAdapter.PictureAsync(ct);
+
     public async Task<FacebookDiscoveryResult> DiscoverFacebookPagesAsync(string userToken, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userToken))
@@ -701,15 +716,7 @@ public sealed class AccountManagerService(
 
         // User Token is strictly transient in memory — never written to DPAPI or SQLite.
         var pages = await facebookAdapter.DiscoverPagesAsync(userToken.Trim(), ct);
-        IReadOnlyList<FacebookPermissionStatus> permissions = [];
-        try
-        {
-            permissions = await facebookAdapter.InspectPermissionsAsync(userToken.Trim(), ct);
-        }
-        catch (MetaException)
-        {
-            permissions = [];
-        }
+        var permissions = await facebookAdapter.InspectPermissionsAsync(userToken.Trim(), ct);
 
         await LogAsync(
             "FACEBOOK_DISCOVERY_OK",
@@ -722,14 +729,15 @@ public sealed class AccountManagerService(
         return new FacebookDiscoveryResult(pages, permissions);
     }
 
-    public async Task<SocialTarget> ConnectFacebookPageAsync(DiscoveredFacebookPage page, int expiresMinutes, CancellationToken ct = default)
+    public async Task<SocialTarget> ConnectFacebookPageAsync(DiscoveredFacebookPage page, int expiresMinutes, CancellationToken ct = default, DateTimeOffset? until = null)
     {
         var clampedMinutes = Math.Clamp(expiresMinutes, 1, 60);
-        var expiresUtc = clock.GetUtcNow().AddMinutes(clampedMinutes);
+        var expiresUtc = until ?? clock.GetUtcNow().AddMinutes(clampedMinutes);
 
         try
         {
             var target = await facebookAdapter.ConnectPageAsync(page, expiresUtc, ct);
+            expiresUtc = credentialStore.ReadGrant(SocialChannel.Facebook)?.ExpiresUtc ?? expiresUtc;
             var verifiedAt = clock.GetUtcNow();
             lastErrors[PlatformType.Facebook] = null;
 
@@ -750,7 +758,7 @@ public sealed class AccountManagerService(
                 "FACEBOOK_PAGE_CONNECTED",
                 "Information",
                 "Accounts",
-                $"Đã kết nối Facebook Page (ID {target.Id}) bằng Page Access Token mã hóa DPAPI. Chưa đăng bài trong T04.",
+                "Đã xác minh Trang và lưu phiên Facebook bằng DPAPI.",
                 "CONNECTED",
                 ct);
 
@@ -760,7 +768,7 @@ public sealed class AccountManagerService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var status = MapMetaFailure(ex);
-            var safe = redactor.Redact(ex.Message);
+            var safe = FacebookPolicy.Error(ex);
             lastErrors[PlatformType.Facebook] = safe;
             await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, null, "Facebook Page (Chưa xác thực)",
                 status, "oauth:facebook", null, null, clock.GetUtcNow(), CancellationToken.None);
@@ -776,7 +784,7 @@ public sealed class AccountManagerService(
         if (grant == null)
         {
             lastErrors[PlatformType.Facebook] = "Chưa có Page Access Token. Cần Meta App và khám phá Page quản lý.";
-            await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, null, "Facebook Page (Chờ Meta App)",
+            await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, null, "Facebook Page (Chưa chọn Trang)",
                 ConnectionStatus.PermissionRequired, "oauth:facebook", null, null, clock.GetUtcNow(), ct);
             RaiseChanged();
             return (await GetAllAccountsAsync(ct)).First(a => a.Platform == PlatformType.Facebook);
@@ -785,16 +793,17 @@ public sealed class AccountManagerService(
         try
         {
             var target = await facebookAdapter.AccountAsync(ct);
+            if (grant.VerifiedPageId != target.Id) throw new MetaException(MetaIssue.Denied);
             var now = clock.GetUtcNow();
             lastErrors[PlatformType.Facebook] = null;
             await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, target.Id, target.Name,
                 ConnectionStatus.Connected, "oauth:facebook", grant.ExpiresUtc, now, now, ct);
-            await LogAsync("FACEBOOK_VERIFY_OK", "Information", "Accounts", $"Xác minh Facebook Page thành công (ID {target.Id}).", "CONNECTED", ct);
+            await LogAsync("FACEBOOK_VERIFY_OK", "Information", "Accounts", "Đã xác minh Facebook Page.", "CONNECTED", ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var status = MapMetaFailure(ex);
-            var safe = redactor.Redact(ex.Message);
+            var safe = FacebookPolicy.Error(ex);
             lastErrors[PlatformType.Facebook] = safe;
             await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, null, "Facebook Page (Cần kiểm tra lại)",
                 status, "oauth:facebook", grant.ExpiresUtc, null, clock.GetUtcNow(), CancellationToken.None);
@@ -811,7 +820,7 @@ public sealed class AccountManagerService(
         var now = clock.GetUtcNow();
         lastErrors[PlatformType.Facebook] = null;
         await repository.SetSettingAsync(AccountSettingKeys.FacebookPageTasks, null, now, ct);
-        await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, null, "Facebook Page (Chờ Meta App)",
+        await SaveAccountStateAsync(FacebookAccountId, PlatformType.Facebook, null, "Facebook Page (Chưa chọn Trang)",
             ConnectionStatus.PermissionRequired, "oauth:facebook", null, null, now, ct);
         await LogAsync("FACEBOOK_DISCONNECTED", "Information", "Accounts", result.Message, "DISCONNECTED", ct);
         RaiseChanged();

@@ -292,7 +292,7 @@ public sealed class ProductHunterTests : IDisposable
 
         await fullInit.InitializeAsync();
         var applied = await fullInit.GetAppliedMigrationsAsync();
-        Assert.Equal(6, applied.Count);
+        Assert.Equal(7, applied.Count);
         Assert.Contains("006_ThreadsPublisher", applied);
         Assert.Contains("005_ProductScoring", applied);
         Assert.Contains("004_ProductDiscovery", applied);

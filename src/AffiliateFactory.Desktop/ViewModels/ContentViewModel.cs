@@ -134,11 +134,13 @@ public sealed class ContentViewModel : PageViewModelBase
     private bool includeArchivedHistory;
     private ContentDraftRowViewModel? selectedHistoryDraft;
 
+    public FacebookPublisherViewModel FacebookPublisher { get; }
     public ThreadsPublisherViewModel Publisher { get; }
     public AsyncRelayCommand SendToThreads { get; }
 
     public ContentViewModel(
         ThreadsPublisherViewModel publisher,
+        FacebookPublisherViewModel facebookPublisher,
         AIContentService contentService,
         ProductService productService,
         AffiliateLinkService affiliateLinkService,
@@ -148,6 +150,7 @@ public sealed class ContentViewModel : PageViewModelBase
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Content))
     {
         Publisher = publisher;
+        FacebookPublisher = facebookPublisher;
         SendToThreads = new AsyncRelayCommand(async () =>
         {
             if (ActiveDraft?.Draft.Channel != SocialChannel.Threads || IsGenerating || !Publisher.Idle) return;
@@ -256,7 +259,9 @@ public sealed class ContentViewModel : PageViewModelBase
         get => activeTabIndex;
         set
         {
-            if (SetProperty(ref activeTabIndex, value) && value == 2)
+            if (!SetProperty(ref activeTabIndex, value)) return;
+            if (value == 3) _ = FacebookPublisher.LoadAsync();
+            if (value == 2)
                 _ = Publisher.LoadAsync(ActiveDraft?.Draft.Channel == SocialChannel.Threads ? ActiveDraft.Id : null);
         }
     }
@@ -517,6 +522,7 @@ public sealed class ContentViewModel : PageViewModelBase
     protected override async Task LoadCoreAsync(CancellationToken ct)
     {
         await RefreshUsageHeaderAsync(ct);
+        if (ActiveTabIndex == 3 && FacebookPublisher.Idle) await FacebookPublisher.LoadAsync();
         if (ActiveTabIndex == 2 && Publisher.Idle)
             await Publisher.LoadAsync(Publisher.Source?.Draft?.Id);
 

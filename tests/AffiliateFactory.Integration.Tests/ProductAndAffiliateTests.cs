@@ -338,7 +338,7 @@ public sealed class ProductAndAffiliateTests : IDisposable
         var initializer = new SqliteDatabaseInitializer(factory, TimeProvider.System);
         await initializer.InitializeAsync();
         var migrations = await initializer.GetAppliedMigrationsAsync();
-        Assert.Equal(6, migrations.Count);
+        Assert.Equal(7, migrations.Count);
         Assert.Contains("006_ThreadsPublisher", migrations);
         Assert.Contains("005_ProductScoring", migrations);
         Assert.Contains("002_ProductCatalogAndAffiliateLinks", migrations);

@@ -46,6 +46,7 @@ public partial class App : System.Windows.Application
                 services.AddTransient<AffiliateLinksViewModel>();
                 services.AddTransient<CampaignsViewModel>();
                 services.AddSingleton<ThreadsPublisherViewModel>();
+                services.AddSingleton<FacebookPublisherViewModel>();
                 services.AddTransient<ContentViewModel>();
                 services.AddTransient<OpportunitiesViewModel>();
                 services.AddTransient<RevenueViewModel>();

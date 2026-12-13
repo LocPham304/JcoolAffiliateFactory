@@ -75,6 +75,10 @@ public static class DependencyInjection
         services.AddSingleton<IThreadsGateway>(sp => sp.GetRequiredService<ThreadsClient>());
         services.AddSingleton<IThreadsJournal, SqliteThreadsJournal>();
         services.AddSingleton<ThreadsPublishingService>();
+        services.AddSingleton<IFacebookJournal, SqliteFacebookJournal>();
+        services.AddSingleton<IFacebookGateway>(sp => sp.GetRequiredService<FacebookClient>());
+        services.AddSingleton<IFacebookPhotoReader, FacebookPhotoReader>();
+        services.AddSingleton<FacebookPublishingService>();
         services.AddSingleton<DraftReviewService>();
         services.AddSingleton<IntegrationStatusService>();
         services.AddSingleton<AppBootstrapService>();

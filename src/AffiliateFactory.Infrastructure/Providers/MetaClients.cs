@@ -132,6 +132,19 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
         MaxResponseContentBufferSize = 2 * 1024 * 1024
     };
 
+    private long facebookResumeAt;
+    private MetaException Limited(HttpResponseMessage response)
+    {
+        if (channel == SocialChannel.Facebook)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var hint = response.Headers.RetryAfter;
+            var resume = hint?.Date ?? now.Add(hint?.Delta ?? TimeSpan.FromMinutes(1));
+            Interlocked.Exchange(ref facebookResumeAt, Math.Max(resume.UtcTicks, now.AddSeconds(1).UtcTicks));
+        }
+        return new MetaException(MetaIssue.RateLimited);
+    }
+
     protected ICredentialStore CredentialStore => store;
 
     public SocialChannel Service => channel;
@@ -151,13 +164,15 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
 
     protected async Task<JsonElement> SendRawAsync(HttpMethod method, string path, string? token, HttpContent? content, CancellationToken ct)
     {
+        if (channel == SocialChannel.Facebook && DateTimeOffset.UtcNow.UtcTicks < Interlocked.Read(ref facebookResumeAt))
+            throw new MetaException(MetaIssue.RateLimited);
         using var request = new HttpRequestMessage(method, path) { Content = content };
         if (token != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request, ct);
         var status = (int)response.StatusCode;
-        if (channel == SocialChannel.Threads && (status >= 500 || status == 408))
+        if (status >= 500 || status == 408)
             throw new MetaException(MetaIssue.Ambiguous);
-        if (status == 429) throw new MetaException(MetaIssue.RateLimited);
+        if (status == 429) throw Limited(response);
         if (status == 401) throw new MetaException(MetaIssue.Expired);
         if (status == 403) throw new MetaException(MetaIssue.Denied);
 
@@ -173,6 +188,9 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
                        prop.TryGetInt32(out var value)
                 ? value
                 : 0;
+            if (channel == SocialChannel.Facebook && code is 4 or 17 or 32 or 613 or 80001)
+                throw Limited(response);
+            if (channel == SocialChannel.Facebook && code == 506) throw new MetaException(MetaIssue.Ambiguous);
             throw new MetaException(code switch
             {
                 102 or 190 => MetaIssue.Expired,
@@ -263,7 +281,7 @@ public sealed partial class ThreadsClient(ICredentialStore credentials, HttpMess
         throw new InvalidOperationException("Dùng quy trình duyệt và đăng trong D06.");
 }
 
-public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHandler? handler = null)
+public sealed partial class FacebookClient(ICredentialStore credentials, HttpMessageHandler? handler = null)
     : MetaClient(SocialChannel.Facebook, credentials, handler), IFacebookAccountAdapter
 {
     protected override async Task<SocialTarget> IdentifyAsync(string token, CancellationToken ct) =>
@@ -274,6 +292,10 @@ public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHand
         if (string.IsNullOrWhiteSpace(userToken))
             throw new MetaException(MetaIssue.NotConnected);
 
+        candidates.Clear();
+        permissionsChecked = false;
+        discoveryToken = null;
+        discoveryUntil = DateTimeOffset.UtcNow.AddMinutes(60);
         List<DiscoveredFacebookPage> pages = [];
         HashSet<string> seen = [];
         string? cursor = null;
@@ -293,7 +315,9 @@ public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHand
                         ? t.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToArray()
                         : [];
                     var canCreate = tasks.Any(x => x is "CREATE_CONTENT" or "PROFILE_PLUS_CREATE_CONTENT");
-                    pages.Add(new DiscoveredFacebookPage(id, name, accessToken, tasks, canCreate));
+                    var candidate = new DiscoveredFacebookPage(id, name, "", tasks, canCreate && accessToken.Length > 0);
+                    pages.Add(candidate);
+                    if (candidate.CanCreateContent) candidates.Add(candidate, accessToken);
                 }
             }
 
@@ -305,6 +329,7 @@ public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHand
                 : null;
         } while (!string.IsNullOrEmpty(cursor) && seen.Add(cursor) && seen.Count <= 10);
 
+        discoveryToken = userToken;
         return pages;
     }
 
@@ -325,26 +350,34 @@ public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHand
                     list.Add(new FacebookPermissionStatus(perm, status));
             }
         }
+        if (discoveryToken == token && !FacebookPolicy.Granted(list)) candidates.Clear();
+        if (discoveryToken == token) permissionsChecked = FacebookPolicy.Granted(list);
         return list;
     }
 
+    private bool permissionsChecked;
     public async Task<SocialTarget> ConnectPageAsync(DiscoveredFacebookPage page, DateTimeOffset expiresUtc, CancellationToken ct)
     {
         if (expiresUtc <= DateTimeOffset.UtcNow) throw new MetaException(MetaIssue.Expired);
-        if (!page.CanCreateContent) throw new MetaException(MetaIssue.Denied);
-        if (string.IsNullOrWhiteSpace(page.AccessToken)) throw new InvalidDataException("Thiếu Page Access Token.");
-
-        return await AcceptAsync(new SocialGrant
+        if (!permissionsChecked || !candidates.TryGetValue(page, out var token) || discoveryToken == null)
+            throw new MetaException(MetaIssue.Denied);
+        var target = await AcceptAsync(new SocialGrant
         {
-            Token = page.AccessToken,
-            ExpiresUtc = expiresUtc
+            Token = token, VerifiedPageId = page.Id,
+            ExpiresUtc = expiresUtc < discoveryUntil ? expiresUtc : discoveryUntil
         }, page.Id, ct);
+        revokeToken = discoveryToken;
+        revokePageId = page.Id;
+        discoveryToken = null;
+        candidates.Clear();
+        return target;
     }
 
     public async Task<SocialTarget> SelectPageAsync(string userToken, string pageId, DateTimeOffset expiresUtc, CancellationToken ct)
     {
         if (expiresUtc <= DateTimeOffset.UtcNow) throw new MetaException(MetaIssue.Expired);
         var pages = await DiscoverPagesAsync(userToken, ct);
+        await InspectPermissionsAsync(userToken, ct);
         var match = pages.FirstOrDefault(p => p.Id == pageId) ?? throw new MetaException(MetaIssue.NoPage);
         return await ConnectPageAsync(match, expiresUtc, ct);
     }
@@ -353,19 +386,22 @@ public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHand
     {
         var existing = CredentialStore.ReadGrant(SocialChannel.Facebook);
         var remoteRevoked = false;
-        if (existing is { Token.Length: > 0 } && existing.ExpiresUtc > DateTimeOffset.UtcNow)
+        if (revokeToken != null && revokePageId == existing?.VerifiedPageId && existing is { Token.Length: > 0 } && existing.ExpiresUtc > DateTimeOffset.UtcNow)
         {
             try
             {
-                await SendRawAsync(HttpMethod.Delete, "v27.0/me/permissions", existing.Token, null, ct);
-                remoteRevoked = true;
+                var result = await SendRawAsync(HttpMethod.Delete, "v27.0/me/permissions", revokeToken, null, ct);
+                remoteRevoked = result.ValueKind == JsonValueKind.True ||
+                    result.ValueKind == JsonValueKind.Object && result.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.True;
             }
-            catch (Exception ex) when (ex is MetaException or HttpRequestException or TaskCanceledException)
+            catch (Exception)
             {
                 remoteRevoked = false;
             }
         }
 
+        candidates.Clear();
+        revokePageId = revokeToken = discoveryToken = null;
         CredentialStore.WriteGrant(SocialChannel.Facebook, null);
         return new RevocationResult(
             LocalCleared: true,
@@ -375,12 +411,7 @@ public sealed class FacebookClient(ICredentialStore credentials, HttpMessageHand
                 : "Đã xóa Page Token khỏi kho DPAPI cục bộ. Chưa xác nhận thu hồi phía Meta — hãy kiểm tra tại cài đặt Business Integrations trên Facebook.");
     }
 
-    public override async Task<string> PublishAsync(SocialTarget target, SocialPost post, CancellationToken ct)
-    {
-        var page = await AccountAsync(ct);
-        if (page.Id != target.Id) throw new MetaException(MetaIssue.Denied);
-        var args = new Dictionary<string, string> { ["message"] = post.Text };
-        if (post.Link != null) args["link"] = post.Link.AbsoluteUri;
-        return ReadId(await CallAsync($"v27.0/{page.Id}/feed", Token, new FormUrlEncodedContent(args), ct));
-    }
+    // Legacy ISocialPublisher cannot carry a single-use Facebook approval.
+    public override Task<string> PublishAsync(SocialTarget target, SocialPost post, CancellationToken ct) =>
+        throw new MetaException(MetaIssue.Denied);
 }
