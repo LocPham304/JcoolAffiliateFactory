@@ -202,6 +202,7 @@ public abstract class MetaClient(SocialChannel channel, ICredentialStore store, 
         if (grant.ExpiresUtc <= DateTimeOffset.UtcNow) throw new MetaException(MetaIssue.Expired);
         var account = await IdentifyAsync(grant.Token, ct);
         if (expectedId != null && account.Id != expectedId) throw new MetaException(MetaIssue.Denied);
+        ct.ThrowIfCancellationRequested();
         store.WriteGrant(Service, grant);
         return account;
     }
@@ -222,6 +223,9 @@ public sealed partial class ThreadsClient(ICredentialStore credentials, HttpMess
 
     public ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = false) =>
         pending = new ThreadsLogin(appId, redirectUri, usePkce).ToSession();
+
+    public void CancelAuthorization(ThreadsAuthorizationSession session) =>
+        Interlocked.CompareExchange(ref pending, null, session);
 
     public async Task<SocialTarget> CompleteAuthorizationAsync(
         ThreadsAuthorizationSession session,

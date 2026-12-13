@@ -103,6 +103,25 @@ public sealed class AccountsViewModel : PageViewModelBase
     private string threadsAccountSummary = "Chưa kết nối tài khoản Threads";
     private string threadsLastVerifiedText = "Chưa xác minh kết nối";
     private ThreadsAuthorizationSession? activeThreadsSession;
+    private readonly ILocalOAuthCallbackService callbacks;
+    public const string LocalRedirect = "https://threads-sample.meta:8000/callback";
+    private static readonly Uri CallbackUri = new(LocalRedirect);
+    private LocalOAuthReadiness? readiness;
+    public bool CanStart => !IsBusy;
+    public RelayCommand CheckLocalCommand { get; }
+    public string LocalChecks => readiness is not { } r ? "Chưa kiểm tra môi trường" :
+        $"Hosts {(r.Hosts ? "✓" : "×")}    Cổng 8000 {(r.Port ? "✓" : "×")}    HTTPS {(r.Certificate ? "✓" : "×")}    mkcert {(r.Mkcert ? "✓" : "×")}";
+    public string LocalHint => readiness?.Guidance ?? "Bấm Kiểm tra máy trước khi kết nối.";
+    public bool LocalReady => readiness?.Ready == true;
+
+    private void InspectLocal()
+    {
+        try { readiness = callbacks.Inspect(CallbackUri); }
+        catch { readiness = new(false, false, false, false, "Không đọc được cấu hình. Xem docs/THREADS-SETUP.md."); }
+        OnPropertyChanged(nameof(LocalChecks));
+        OnPropertyChanged(nameof(LocalHint));
+        OnPropertyChanged(nameof(LocalReady));
+    }
 
     // Facebook state
     private ConnectionStatus facebookStatus = ConnectionStatus.PermissionRequired;
@@ -112,9 +131,11 @@ public sealed class AccountsViewModel : PageViewModelBase
     private DiscoveredFacebookPage? selectedFacebookPage;
     private string facebookPermissionsSummary = "Chưa kiểm tra quyền. Dán User Token ngắn hạn từ Graph API Explorer để khám phá Page.";
 
-    public AccountsViewModel(AccountManagerService accountManager, IShellFeedbackService feedback)
+    public AccountsViewModel(AccountManagerService accountManager, IShellFeedbackService feedback, ILocalOAuthCallbackService callbacks)
         : base(NavigationService.AllDestinations.First(d => d.Section == NavigationSection.Accounts))
     {
+        this.callbacks = callbacks;
+        CheckLocalCommand = new RelayCommand(InspectLocal, () => !IsBusy);
         this.accountManager = accountManager;
         this.feedback = feedback;
 
@@ -166,6 +187,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         get => selectedPlatform;
         set
         {
+            if (IsBusy) return;
             if (SetProperty(ref selectedPlatform, value))
             {
                 ClearPanelMessages();
@@ -173,6 +195,7 @@ public sealed class AccountsViewModel : PageViewModelBase
                 OnPropertyChanged(nameof(IsGeminiSelected));
                 OnPropertyChanged(nameof(IsMuasamSelected));
                 OnPropertyChanged(nameof(IsThreadsSelected));
+                if (IsThreadsSelected) InspectLocal();
                 OnPropertyChanged(nameof(IsFacebookSelected));
             }
         }
@@ -189,7 +212,11 @@ public sealed class AccountsViewModel : PageViewModelBase
         private set
         {
             if (SetProperty(ref isBusy, value))
+            {
+                OnPropertyChanged(nameof(CanStart));
+                CheckLocalCommand.NotifyCanExecuteChanged();
                 RefreshCommandStates();
+            }
         }
     }
 
@@ -352,6 +379,62 @@ public sealed class AccountsViewModel : PageViewModelBase
         }
     }
 
+    public async Task ConnectThreadsAsync(string secret)
+    {
+        if (IsBusy) return;
+        ClearPanelMessages();
+        InspectLocal();
+        if (ThreadsRedirectUri != LocalRedirect)
+        {
+            PanelErrorMessage = $"Để nhận tự động, đăng ký và nhập chính xác {LocalRedirect}.";
+            return;
+        }
+        if (!LocalReady) { PanelErrorMessage = LocalHint; return; }
+        if (string.IsNullOrWhiteSpace(secret) || !ThreadsAppId.All(char.IsAsciiDigit) || ThreadsAppId.Length == 0)
+        {
+            PanelErrorMessage = "Nhập Threads App ID dạng số và Threads App Secret của cùng ứng dụng.";
+            return;
+        }
+        if (activeThreadsSession != null) accountManager.CancelThreadsOAuth(activeThreadsSession);
+        activeThreadsSession = null;
+        ThreadsAuthorizationUrl = "";
+        await RunCancellableAsync("Đang chuẩn bị HTTPS…", async ct =>
+        {
+            var session = await accountManager.BeginThreadsOAuthAsync(ThreadsAppId, LocalRedirect, ct);
+            try
+            {
+                var result = await callbacks.ReceiveAsync(new(CallbackUri, session.State, session.ExpiresUtc), () =>
+                {
+                    BusyMessage = "Đang chờ bạn cấp quyền trong trình duyệt · tối đa 10 phút";
+                    try { Process.Start(new ProcessStartInfo(session.AuthorizationUrl) { UseShellExecute = true }); }
+                    catch { throw new LocalOAuthException("Không mở được trình duyệt. Kiểm tra trình duyệt mặc định."); }
+                }, ct);
+                ct.ThrowIfCancellationRequested();
+                if (result.Denied || result.Callback == null)
+                    throw new LocalOAuthException("Đã từ chối hoặc Meta không cấp quyền. Kiểm tra vai trò Threads Tester rồi kết nối lại.");
+                await FinishThreadsAsync(session, result.Callback, secret, ct);
+            }
+            finally
+            {
+                accountManager.CancelThreadsOAuth(session);
+                InspectLocal();
+            }
+        });
+    }
+
+    private async Task FinishThreadsAsync(ThreadsAuthorizationSession session, string callback, string secret, CancellationToken ct)
+    {
+        BusyMessage = "Đang đổi mã và xác minh danh tính…";
+        try
+        {
+            var target = await accountManager.CompleteThreadsOAuthAsync(session, callback, secret, ct);
+            BusyMessage = "Đã xác minh danh tính. Đang kiểm tra quyền đăng…";
+            var (_, quota) = await accountManager.CheckPublishingAsync(target.Id, ct);
+            PanelSuccessMessage = $"Đã kết nối @{target.Name}. {quota.Label}";
+        }
+        finally { await RefreshAsync(); }
+    }
+
     public async Task CompleteThreadsOAuthFromBoxesAsync(string callbackUrl, string appSecret)
     {
         ClearPanelMessages();
@@ -366,11 +449,7 @@ public sealed class AccountsViewModel : PageViewModelBase
             var session = activeThreadsSession;
             activeThreadsSession = null;
             ThreadsAuthorizationUrl = "";
-            var target = await accountManager.CompleteThreadsOAuthAsync(session, callbackUrl, appSecret, ct);
-            await RefreshAsync();
-            PanelSuccessMessage = $"Đã xác minh @{target.Name}. Kiểm tra quyền đăng riêng.";
-            await accountManager.CheckPublishingAsync(target.Id, ct);
-            feedback.ShowToast("Kết nối Threads thành công", $"Đã xác minh @{target.Name} và lưu token DPAPI.", "Success");
+            await FinishThreadsAsync(session, callbackUrl, appSecret, ct);
         });
     }
 
@@ -443,7 +522,7 @@ public sealed class AccountsViewModel : PageViewModelBase
         ThreadsStatus = threadsOverview.Status;
         OnPropertyChanged(nameof(ThreadsPermission));
         ThreadsAppId = appId;
-        ThreadsRedirectUri = redirectUri;
+        ThreadsRedirectUri = string.IsNullOrWhiteSpace(redirectUri) ? LocalRedirect : redirectUri;
         ThreadsAccountSummary = threadsOverview.SelectedTarget;
         ThreadsLastVerifiedText = threadsOverview.LastVerifiedUtc is { } tdt
             ? $"Xác minh gần nhất: {tdt:yyyy-MM-dd HH:mm:ss} UTC"
@@ -544,6 +623,16 @@ public sealed class AccountsViewModel : PageViewModelBase
         ThreadsAuthorizationUrl = "";
         try
         {
+            if (Uri.TryCreate(ThreadsRedirectUri, UriKind.Absolute, out var redirect) &&
+                redirect.Host.TrimEnd('.') == CallbackUri.Host)
+            {
+                InspectLocal();
+                if (ThreadsRedirectUri != LocalRedirect || readiness is not { Hosts: true, Certificate: true })
+                {
+                    PanelErrorMessage = "Kiểm tra ánh xạ hosts, chứng chỉ và URI cục bộ trước khi mở trình duyệt.";
+                    return;
+                }
+            }
             activeThreadsSession = await accountManager.BeginThreadsOAuthAsync(ThreadsAppId, ThreadsRedirectUri);
             ThreadsAuthorizationUrl = activeThreadsSession.AuthorizationUrl;
             PanelSuccessMessage = "Đã tạo URL OAuth Threads kèm state một lần (hiệu lực 10 phút). Mở trình duyệt để đăng nhập thủ công rồi dán URL callback và App Secret vào ô ẩn bên dưới.";
@@ -677,6 +766,7 @@ public sealed class AccountsViewModel : PageViewModelBase
                 PanelErrorMessage = "Hết thời gian chờ Threads. Hãy kiểm tra lại kết nối.";
                 return;
             }
+            if (IsThreadsSelected) { PanelErrorMessage = "Đã hủy thao tác. Kiểm tra trạng thái tài khoản trước khi kết nối lại."; return; }
             PanelErrorMessage = "Thao tác đã được hủy an toàn theo yêu cầu người vận hành.";
             feedback.ShowToast("Đã hủy thao tác", "Yêu cầu mạng đã bị hủy bằng CancellationToken.", "Warning");
         }

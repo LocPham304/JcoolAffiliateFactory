@@ -52,6 +52,9 @@ public static class DependencyInjection
             "lazada-open-api",
             "Lazada Open Platform API",
             "Cần khóa đối tác Lazada Open Platform API. Không sử dụng endpoint nội bộ không được phép."));
+        services.AddSingleton<LocalCertificateProvider>();
+        services.AddSingleton<LocalOAuthEnvironmentValidator>();
+        services.AddSingleton<ILocalOAuthCallbackService, LocalOAuthCallbackService>();
         services.AddSingleton<ThreadsClient>(sp => new ThreadsClient(sp.GetRequiredService<ICredentialStore>(), null, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<FacebookClient>(sp => new FacebookClient(sp.GetRequiredService<ICredentialStore>()));
         services.AddSingleton<IThreadsAccountAdapter>(sp => sp.GetRequiredService<ThreadsClient>());

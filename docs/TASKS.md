@@ -11,7 +11,8 @@
 | T06 | AI Content Studio & Review Queue (`v0.6.0-t06`): `Migration 003`, mẫu prompt có phiên bản `content-studio/v1.0.0`, `AIContentService` tích hợp `IAIProvider`/Gemini thật, bộ nhớ đệm 30 phút đa khóa, kiểm định chống bịa đặt, duyệt SHA-256 & tự hủy duyệt khi chỉnh sửa, bảo vệ link `Blocked`, hoàn thiện D06 Nội dung & cập nhật D01 (`19dcce6`) | Hoàn thành ([báo cáo T06](T06-REPORT.md)). |
 | T07 | Product Hunter & Discovery Pipeline (`v0.7.0-t07`): `IProductDiscoveryProvider` (URL thủ công, Clipboard, CSV UTF-8 BOM + 3 điểm mở rộng API sàn chưa cấp quyền), `Migration 004`, phát hiện trùng lặp lô/ứng viên/D03, biên tập metadata, đưa hàng loạt nguyên tử vào D03, đồng bộ tức thời D06/D01, kiểm tra hiệu năng 1.000 dòng | Hoàn thành ([báo cáo T07](T07-REPORT.md)). |
 | T08 | Product Scoring & AI Product Evaluation · `v0.8.0-t08` · D03, D01, D06, migration 005 | Hoàn thành ([báo cáo T08](T08-REPORT.md)). |
-| T09 | Threads Publisher · `v0.9.0-t09` · D02, D06, D01, migration 006 | [Triển khai và QA giả lập](T09-REPORT.md). Chờ nghiệm thu OAuth và một bài thật. **Dừng ở T09.** |
+| T09 | Threads Publisher · `v0.9.0-t09` · D02, D06, D01, migration 006 | [Triển khai và QA giả lập](T09-REPORT.md). Chờ nghiệm thu OAuth và một bài thật. |
+| T09.1 | HTTPS callback cục bộ cho Threads · D02 · `v0.9.1-t09.1` | [Báo cáo và phạm vi nghiệm thu](T09.1-REPORT.md). **Dừng ở T09.1.** |
 | T10 | Facebook Publisher | Chờ phê duyệt riêng |
 | T11 | Opportunity & Reply Engine | Chưa bắt đầu |
 | T12 | Campaign Automation | Chưa bắt đầu |
@@ -20,4 +21,4 @@
 
 1. Thu hồi khóa Gemini cũ đã từng xuất hiện trước T00 tại Google AI Studio (nếu còn hoạt động).
 2. Xác nhận với `vyto.muasam.pro` quyền quảng bá công khai, hoa hồng từ đơn bên thứ ba và khả năng API/tự động hóa.
-3. Hoàn tất [Meta App, redirect HTTPS, Threads Tester, cấp quyền và kiểm tra một bài trung tính](THREADS-SETUP.md). Facebook Page thử để riêng cho T10.
+3. Đã tạo Meta App. Theo dõi [redirect HTTPS, Threads Tester, cấp quyền và kiểm tra một bài trung tính](THREADS-SETUP.md). Facebook Page thử để riêng cho T10.

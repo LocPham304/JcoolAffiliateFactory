@@ -81,7 +81,7 @@
             <Border Style="{StaticResource LoadingStateBorderStyle}" Margin="0,0,0,12"
                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
                 <Grid>
-                    <TextBlock Text="{Binding BusyMessage}" VerticalAlignment="Center" FontSize="12.5" />
+                    <TextBlock Text="{Binding BusyMessage}" Margin="0,0,76,0" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" />
                     <Button Content="Hủy" Style="{StaticResource DestructiveButtonStyle}" HorizontalAlignment="Right"
                             Padding="10,4" Command="{Binding CancelOperationCommand}" />
                 </Grid>
@@ -282,78 +282,68 @@
                         </Border>
                     </Grid>
 
-                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,12">
+                    <Border Style="{StaticResource ElevatedCardStyle}" Padding="10,7" Margin="0,0,0,10">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Kiểm tra máy" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding CheckLocalCommand}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding LocalChecks}" TextWrapping="Wrap" FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#F1C779"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding LocalReady}" Value="True">
+                                                <Setter Property="Foreground" Value="#86EFAC"/>
+                                            </DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding LocalHint}" TextWrapping="Wrap" Margin="0,3,0,0" Style="{StaticResource MutedCaptionStyle}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Grid Margin="0,0,0,8" IsEnabled="{Binding CanStart}">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="HƯỚNG DẪN THIẾT LẬP META APP (KHI CHƯA CÓ QUYỀN)" Style="{StaticResource SectionHeadingStyle}" Margin="0,0,0,4" />
-                            <TextBlock Text="1. Tạo Meta App (use case Access the Threads API), thêm quyền threads_basic &amp; threads_content_publish. 2. Cấu hình Redirect Callback URL (HTTPS) và chấp nhận lời mời Threads Tester. 3. Hoàn tất OAuth rồi kiểm tra quyền đăng trước khi vào D06."
-                                       Style="{StaticResource MutedCaptionStyle}" FontSize="11.5" />
-                        </StackPanel>
-                    </Border>
-
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="200" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Threads App ID (số)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <TextBox Text="{Binding ThreadsAppId, UpdateSourceTrigger=PropertyChanged}" Tag="Ví dụ: 1234567890" />
+                            <TextBlock Text="Threads App ID" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,3"/>
+                            <TextBox Text="{Binding ThreadsAppId, UpdateSourceTrigger=PropertyChanged}" Tag="ID dạng số" Padding="6,2" Height="34"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Redirect URI (HTTPS)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <TextBox Text="{Binding ThreadsRedirectUri, UpdateSourceTrigger=PropertyChanged}" Tag="https://domain-cua-ban/threads/callback" />
+                            <TextBlock Text="Threads App Secret · ẩn, không lưu" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,3"/>
+                            <PasswordBox x:Name="ThreadsSecretBox" Height="34" Padding="6,2"/>
                         </StackPanel>
-                        <Button Grid.Column="4" Content="Tạo URL OAuth" Style="{StaticResource SecondaryButtonStyle}"
-                                VerticalAlignment="Bottom" Command="{Binding BeginThreadsOAuthCommand}" />
                     </Grid>
-
-                    <Border Style="{StaticResource ElevatedCardStyle}" Margin="0,0,0,10"
-                            Visibility="{Binding HasThreadsAuthUrl, Converter={StaticResource BoolToVis}}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Phiên một lần · 10 phút" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                            <Button Grid.Column="2" Content="Mở trình duyệt" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding OpenThreadsAuthUrlCommand}" />
-                        </Grid>
-                    </Border>
-
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="240" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="URL Callback sau đăng nhập (ẩn, không lưu)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <PasswordBox x:Name="ThreadsCallbackBox" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Threads App Secret (ẩn, không lưu)" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,3" />
-                            <PasswordBox x:Name="ThreadsSecretBox" />
-                        </StackPanel>
-                        <Button Grid.Column="4" Content="Hoàn tất OAuth" Style="{StaticResource PrimaryButtonStyle}"
-                                VerticalAlignment="Bottom" Click="OnCompleteThreadsOAuthClick" />
-                    </Grid>
-
+                    <TextBlock Text="Redirect URI · trùng khớp với cài đặt Threads trên Meta" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,0,3"/>
+                    <DockPanel IsEnabled="{Binding CanStart}" Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="Kết nối Threads" Click="OnConnectThreads" Style="{StaticResource PrimaryButtonStyle}"
+                                AutomationProperties.AutomationId="ThreadsLocalConnect" Margin="10,0,0,0"/>
+                        <TextBox Text="{Binding ThreadsRedirectUri, UpdateSourceTrigger=PropertyChanged}" Padding="6,2" Height="34"/>
+                    </DockPanel>
                     <TextBlock Text="{Binding ThreadsPermission}" Foreground="#ADB5FF" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <WrapPanel>
                         <Button Content="Kiểm tra quyền đăng" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding VerifyThreadsCommand}" Margin="0,0,8,4"/>
                         <Button Content="Ngắt kết nối" Style="{StaticResource DestructiveButtonStyle}" Command="{Binding RequestDisconnectThreadsCommand}" Margin="0,0,8,4"/>
                         <Button Content="Quản lý thu hồi" Style="{StaticResource SecondaryButtonStyle}" Click="OnManageThreads" Margin="0,0,0,4"/>
                     </WrapPanel>
-                    <TextBlock Text="Phiên dài đã đủ 24 giờ · để trống nếu đã lưu. Phiên ngắn cần OAuth lại." Style="{StaticResource MutedCaptionStyle}" Margin="0,6"/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Làm mới phiên dài" Style="{StaticResource SecondaryButtonStyle}" Click="OnRefreshThreads" Margin="8,0,0,0"/>
-                        <PasswordBox x:Name="ThreadsLongBox" ToolTip="Tùy chọn · token dài hạn nhận từ máy chủ của bạn"/>
-                    </DockPanel>
+                    <Expander Header="Nâng cao · callback thủ công và phiên dài" IsEnabled="{Binding CanStart}"
+                              Foreground="#ADB5FF" Margin="0,6,0,0">
+                        <StackPanel Margin="4,8,4,0">
+                            <TextBlock Text="Dùng với trang HTTPS do bạn quản lý. Cách thủ công không mở máy chủ của Jcool. Dùng App Secret ở trên." TextWrapping="Wrap" Style="{StaticResource MutedCaptionStyle}"/>
+                            <WrapPanel Margin="0,8,0,6">
+                                <Button Content="Tạo URL OAuth" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding BeginThreadsOAuthCommand}" Margin="0,0,8,0"/>
+                                <Button Content="Mở trình duyệt" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenThreadsAuthUrlCommand}"/>
+                            </WrapPanel>
+                            <TextBlock Text="URL callback sau khi cấp quyền · ẩn, không lưu" Style="{StaticResource MutedCaptionStyle}" Margin="0,4"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Hoàn tất OAuth" Style="{StaticResource SecondaryButtonStyle}" Click="OnCompleteThreadsOAuthClick" Margin="8,0,0,0"/>
+                                <PasswordBox x:Name="ThreadsCallbackBox"/>
+                            </DockPanel>
+                            <TextBlock Text="Phiên dài đủ 24 giờ · để trống nếu đã lưu. Phiên ngắn cần OAuth lại." TextWrapping="Wrap" Style="{StaticResource MutedCaptionStyle}" Margin="0,8,0,4"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Làm mới phiên dài" Style="{StaticResource SecondaryButtonStyle}" Click="OnRefreshThreads" Margin="8,0,0,0"/>
+                                <PasswordBox x:Name="ThreadsLongBox" ToolTip="Tùy chọn · token dài hạn nhận từ máy chủ của bạn"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
 

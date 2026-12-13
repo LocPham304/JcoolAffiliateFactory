@@ -17,13 +17,17 @@ public sealed partial class SensitiveDataRedactor : ISensitiveDataRedactor
         if (string.IsNullOrEmpty(input))
             return string.Empty;
 
-        var result = GoogleApiKeyPattern().Replace(input, Redacted);
+        var result = OAuthUriPattern().Replace(input, Redacted);
+        result = GoogleApiKeyPattern().Replace(result, Redacted);
         result = MetaTokenPattern().Replace(result, Redacted);
         result = BearerHeaderPattern().Replace(result, "$1" + Redacted);
         result = KeyValueSecretPattern().Replace(result, "$1$2" + Redacted);
         result = CookieHeaderPattern().Replace(result, "$1" + Redacted);
         return result;
     }
+
+    [GeneratedRegex(@"https://[^\s?""']+\?(?=[^\s""']*\b(?:code|state|error|access_token)=)[^\s""']+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OAuthUriPattern();
 
     [GeneratedRegex(@"AIza[0-9A-Za-z_\-]{20,}", RegexOptions.CultureInvariant)]
     private static partial Regex GoogleApiKeyPattern();

@@ -1,6 +1,8 @@
 # Jcool Affiliate Factory
 
-Ứng dụng Windows x64 cho một người vận hành, **v0.9.0-t09**. Trong **D02 → Threads**, cấu hình OAuth và kiểm tra riêng quyền đăng. Trong **D06 → Đăng Threads**, chọn bản nháp hoặc bài thử trung tính, xem trước, kiểm tra và duyệt rồi xác nhận từng bài. Không tự gửi. Dùng **Lịch sử → Đối soát** nếu mất kết quả. Chưa nghiệm thu OAuth và đăng thật. Xem [hướng dẫn Meta](docs/THREADS-SETUP.md) và [báo cáo T09](docs/T09-REPORT.md).
+Ứng dụng Windows x64 cho một người vận hành, **v0.9.1-t09.1**. D02 nhận callback Threads qua HTTPS cục bộ. [Hướng dẫn thiết lập](docs/THREADS-SETUP.md) · [Báo cáo T09.1](docs/T09.1-REPORT.md) · [Đăng bài T09](docs/T09-REPORT.md).
+
+Đăng ký `https://threads-sample.meta:8000/callback` trong Meta → Threads. Sau khi thiết lập hosts và chứng chỉ, vào D02 → Threads → Kiểm tra máy, nhập thông tin Threads và chọn **Kết nối Threads**. Chỉ cấp quyền trong trình duyệt của bạn. Kiểm tra quyền đăng riêng. D06 → Đăng Threads yêu cầu duyệt và xác nhận từng bài. Không tự đăng khi đăng nhập hoặc mở ứng dụng.
 
 Trong **D03 → Đánh giá sản phẩm**, chấm cục bộ cả kho và ứng viên Hunter bằng dữ liệu đã lưu. Bảng hiển thị điểm đóng góp trên 100, độ phủ và khoảng có thể đạt. Dùng **Nhu cầu** để ghi nguồn và thời điểm quan sát. Dùng **Trọng số** để chỉnh ngưỡng, khoảng giá và nhóm khách. Thay đổi hồ sơ cần chấm lại.
 

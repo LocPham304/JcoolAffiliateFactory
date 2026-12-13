@@ -16,6 +16,15 @@ public partial class AccountsView : UserControl
         await vm.SaveGeminiApiKeyFromBoxAsync(key);
     }
 
+    private async void OnConnectThreads(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountsViewModel vm || vm.IsBusy) return;
+        var secret = ThreadsSecretBox.Password;
+        ThreadsSecretBox.Clear();
+        ThreadsCallbackBox.Clear();
+        await vm.ConnectThreadsAsync(secret);
+    }
+
     private async void OnCompleteThreadsOAuthClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not AccountsViewModel vm) return;

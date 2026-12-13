@@ -14,6 +14,7 @@
 # Docs allowlist
 docs/*
 !docs/*.md
+!docs/Setup-Threads.ps1
 !docs/T01-THREADS.html
 !docs/t01-outfits.png
 !docs/t01-hangers.png
@@ -72,6 +73,13 @@ prototypes/**
 **/*.log
 **/*.local.*
 **/secrets.*
+**/*.pem
+**/*.pfx
+**/*.p12
+**/*.key
+**/*.cer
+**/*.crt
+**/oauth-https/
 **/User Data/
 **/profiles/
 **/playwright-report/

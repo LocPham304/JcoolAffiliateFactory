@@ -35,7 +35,7 @@ public sealed class AppBootstrapService(
     IAppRepository repository,
     TimeProvider clock)
 {
-    public const string CurrentAppVersion = "0.9.0-t09";
+    public const string CurrentAppVersion = "0.9.1-t09.1";
 
     public async Task<BootstrapSnapshot> InitializeAsync(CancellationToken ct = default)
     {

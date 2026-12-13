@@ -1,6 +1,6 @@
-# Ma trận tích hợp · T09
+# Ma trận tích hợp · T09.1
 
-Ngày cập nhật 13/12/2026. Xem [báo cáo T09](T09-REPORT.md) và [báo cáo T08](T08-REPORT.md). Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
+Ngày cập nhật 13/12/2026. Xem [báo cáo T09.1](T09.1-REPORT.md), [báo cáo T09](T09-REPORT.md) và [báo cáo T08](T08-REPORT.md). Đối chiếu bằng chứng chi tiết tại [T00-REPORT.md](T00-REPORT.md), [T01-REPORT.md](T01-REPORT.md), [T02-REPORT.md](T02-REPORT.md), [T03-REPORT.md](T03-REPORT.md), [T04-REPORT.md](T04-REPORT.md), [T05-REPORT.md](T05-REPORT.md), [T06-REPORT.md](T06-REPORT.md) và [T07-REPORT.md](T07-REPORT.md). Nhãn `VERIFIED` chỉ áp dụng cho đúng phạm vi đã kiểm chứng kèm bằng chứng; tách biệt rõ kiểm thử HTTP giả lập với xác thực thật.
 
 ## Google Gemini & Bảo mật thông tin xác thực
 
@@ -32,9 +32,10 @@ Ngày cập nhật 13/12/2026. Xem [báo cáo T09](T09-REPORT.md) và [báo cáo
 
 | Thao tác | Trạng thái | Căn cứ và giới hạn |
 |---|---|---|
+| Callback HTTPS D02 | VERIFIED · kiểm thử TLS cục bộ | Bind IPv4 loopback, kiểm tra chứng chỉ, phương thức, Host, đường dẫn, state, từ chối, hủy, hết hạn, chống đồng thời và giải phóng cổng. Xem [kết quả trên máy](T09.1-REPORT.md). |
 | OAuth code, state 256-bit dùng một lần, kiểm tra ID và quyền độc lập, làm mới phiên dài, xóa cục bộ | VERIFIED · giả lập | HTTP giả lập + DPAPI thật và SQLite riêng, xem [T09](T09-REPORT.md). PKCE tắt theo luồng công bố hiện tại. |
 | Tạo container, xác nhận, công bố, đọc lại ID, chống trùng, đối soát | VERIFIED · giả lập | D06 WPF, ThreadsPublishingTests. Không có bằng chứng công bố thật. |
-| OAuth thật, quyền đăng, làm mới phiên dài | REQUIRES PERMISSION | [Thiết lập D02](THREADS-SETUP.md) với Threads App, HTTPS, tester, `threads_basic`, `threads_content_publish`. Phiên dài tùy chọn cần máy chủ của chủ ứng dụng. |
+| OAuth thật, quyền đăng, làm mới phiên dài | REQUIRES PERMISSION | [Thiết lập D02](THREADS-SETUP.md) với App đã tạo, HTTPS, tester, `threads_basic`, `threads_content_publish`. Phiên dài tùy chọn cần máy chủ của chủ ứng dụng. |
 | Đăng bài thật lên Threads | BLOCKED | Chờ xác thực, xác nhận riêng một bài trung tính, kiểm tra bài trên Threads và mở lại D06. |
 | Thu hồi quyền từ xa | MANUAL ONLY | Gỡ tại cài đặt Threads. D02 xóa phiên máy này. |
 | Tìm kiếm từ khóa (`threads_keyword_search`), đọc/trả lời (`threads_read_replies`, `threads_manage_replies`) | REQUIRES PERMISSION | Tìm công khai cần App Review / Advanced Access; mọi trả lời bắt buộc duyệt từng câu. |

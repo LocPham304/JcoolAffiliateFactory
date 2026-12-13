@@ -528,6 +528,8 @@ public sealed class AccountManagerService(
         return session;
     }
 
+    public void CancelThreadsOAuth(ThreadsAuthorizationSession session) => threadsAdapter.CancelAuthorization(session);
+
     public async Task<SocialTarget> CompleteThreadsOAuthAsync(
         ThreadsAuthorizationSession session,
         string callbackUrl,
@@ -588,6 +590,7 @@ public sealed class AccountManagerService(
     public string ThreadsPermissionLabel => ThreadsQuota?.Label ?? "Chưa xác minh quyền threads_content_publish";
     public static string ThreadsFailure(Exception ex) => ex switch
     {
+        LocalOAuthException local => local.Message,
         MetaException { Issue: MetaIssue.BadCallback } => "Callback không đúng, hết hạn hoặc đã dùng. Tạo phiên mới.",
         MetaException { Issue: MetaIssue.NotConnected or MetaIssue.Expired } => "Thiếu phiên hoặc phiên hết hạn. Kết nối lại D02.",
         MetaException { Issue: MetaIssue.Denied } => "Meta từ chối quyền hoặc sai tài khoản. Kiểm tra tester và threads_content_publish.",

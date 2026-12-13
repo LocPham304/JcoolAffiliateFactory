@@ -177,6 +177,7 @@ public sealed record ThreadsAuthorizationSession(
 public interface IThreadsAccountAdapter : ISocialPublisher
 {
     ThreadsAuthorizationSession CreateAuthorizationSession(string appId, Uri redirectUri, bool usePkce = false);
+    void CancelAuthorization(ThreadsAuthorizationSession session);
     Task<SocialTarget> CompleteAuthorizationAsync(ThreadsAuthorizationSession session, string callbackUrl, string appSecret, CancellationToken ct);
     Task<RevocationResult> DisconnectAsync(CancellationToken ct);
 }
